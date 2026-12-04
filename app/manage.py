@@ -4,11 +4,12 @@ from pathlib import Path
 
 import config, photos, samples
 from auth import People
+from signin import SignIn
 from store import Problem, Store
 
 
 def main(a):
-    st = Store(config.DATA / "kitchen.db"); people = People(st)
+    st = Store(config.DATA / "kitchen.db"); people = People(st); SignIn(st, people)
     match a:
         case ["link", who]:
             print(f"{config.URL}/join/{people.make_link(who)}")
@@ -21,8 +22,8 @@ def main(a):
             if not people.person(who):
                 raise Problem(f"No person called {who}.")
             with st.tx() as db:
-                db.execute("UPDATE people SET pin=NULL, fails=0, locked_until=0 WHERE id=?", (who,)); db.execute("UPDATE devices SET unlocked=0 WHERE person=?", (who,)); db.execute("DELETE FROM links WHERE person=?", (who,))  # or an older link could claim the new PIN
-            print(f"{config.URL}/join/{people.make_link(who)}  (opening this asks for a new PIN)")
+                db.execute("UPDATE people SET pin=NULL, fails=0, locked_until=0 WHERE id=?", (who,)); db.execute("UPDATE devices SET unlocked=0 WHERE person=?", (who,)); db.execute("DELETE FROM links WHERE person=?", (who,)); db.execute("DELETE FROM passkeys WHERE person=?", (who,))  # or an older link could claim the new PIN
+            print(f"{config.URL}/join/{people.make_link(who)}  (opening this asks for a new PIN; their passkeys are gone and can be added again)")
         case ["samples"]:
             print(samples.load(st, config.DATA))
         case ["kitchen-photo", f]:

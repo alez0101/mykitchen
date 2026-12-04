@@ -3,7 +3,7 @@ The main door: visitors read the public recipes, an added device sees everything
 The home door (off unless home_port is set): a read-only copy of everything, with no sign-in, for a trusted home network."""
 import asyncio, base64, contextlib, hashlib, hmac, json, re, secrets, signal
 import datetime as dt
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import uvicorn
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
@@ -17,12 +17,14 @@ from starlette.staticfiles import StaticFiles
 
 import chef_pages, config, pages, photos, samples, tools
 from chef import Chef
+from painter import Painter
+from signin import SignIn
 from public import Public
 from auth import READ, WRITE, People, Provider
 from store import Problem, Store
 
 ROOT, DATA, PUBLIC = config.ROOT, config.DATA, config.URL
-COOKIE = "__Host-kitchen"
+COOKIE, WAIT = "__Host-kitchen", "__Host-kitchen-wait"
 MAX_BODY = 16_000_000
 WEB = "the web page"
 
@@ -30,7 +32,8 @@ st = Store(DATA / "kitchen.db")
 people, provider = People(st), Provider(st, PUBLIC)
 st.pub = pub = Public(st)
 chef = Chef(st, DATA)
-pages.ver = hashlib.sha1(b"".join((ROOT / "static" / f).read_bytes() for f in ("cookbook.css", "cookbook.js", "chef.js", "tokens.css", "base.css")) + ((config.CUSTOM / "custom.css").read_bytes() if pages.custom else b"")).hexdigest()[:8]
+signin, painter = SignIn(st, people), Painter(st, pub, DATA)
+pages.ver = hashlib.sha1(b"".join((ROOT / "static" / f).read_bytes() for f in ("cookbook.css", "cookbook.js", "chef.js", "signin.js", "tokens.css", "base.css")) + ((config.CUSTOM / "custom.css").read_bytes() if pages.custom else b"")).hexdigest()[:8]
 has_kitchen = (DATA / "photos/kitchen-640.webp").exists()
 BOOT = base64.b64encode(hashlib.sha256(pages.BOOT.encode()).digest()).decode()
 mcp = FastMCP(config.NAME, instructions=tools.INSTRUCTIONS, stateless_http=True, json_response=True, log_level="WARNING", auth_server_provider=provider,
@@ -38,7 +41,7 @@ mcp = FastMCP(config.NAME, instructions=tools.INSTRUCTIONS, stateless_http=True,
                                 client_registration_options=ClientRegistrationOptions(enabled=True, valid_scopes=[READ, WRITE], default_scopes=[READ, WRITE]),
                                 revocation_options=RevocationOptions(enabled=True)),
               transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=[urlparse(PUBLIC).netloc], allowed_origins=[PUBLIC, "https://claude.ai", "https://claude.com"]))
-tools.register(mcp, st, PUBLIC, pub, provider)
+tools.register(mcp, st, PUBLIC, pub, provider, painter)
 
 
 def people_exist():
@@ -60,7 +63,8 @@ class Guard:
         path, machine = scope["path"], scope["path"] in ("/mcp", "/token", "/register", "/revoke", "/authorize")
         if self.public and hd.get("host") != urlparse(PUBLIC).netloc:
             return await PlainTextResponse("Wrong address", 421)(scope, receive, send)
-        if hd.get("content-length", "0").isdigit() and int(hd.get("content-length", "0")) > (1_000_000 if machine else MAX_BODY):
+        cap = 1_000_000 if machine else 100_000 if path.startswith(("/signin", "/join/", "/setup/", "/unlock", "/you")) else MAX_BODY
+        if hd.get("content-length", "0").isdigit() and int(hd.get("content-length", "0")) > cap:
             return await PlainTextResponse("That is too big. Photos can be up to 15 MB.", 413)(scope, receive, send)
         if scope["method"] == "POST" and not machine and hd.get("origin") != PUBLIC:
             return await PlainTextResponse("That form came from somewhere else.", 403)(scope, receive, send)
@@ -70,7 +74,7 @@ class Guard:
             nonlocal got
             m = await receive()
             got += len(m.get("body", b""))
-            if got > MAX_BODY:
+            if got > cap:
                 raise RuntimeError("body too large")
             return m
 
@@ -98,10 +102,10 @@ def make(public):
                 me = await bg(people.device, req.cookies.get(COOKIE)) if public else None
                 if public and who != "any":
                     if not me:
-                        return HTMLResponse(pages.locked(req.url.path), 401)
-                    if who == "edit" and not (me["has_pin"] and me["unlocked"] > dt.datetime.now().timestamp()):
+                        return HTMLResponse(pages.locked(back(req)), 401)
+                    if who == "edit" and me["unlocked"] <= dt.datetime.now().timestamp():
                         if req.method == "GET":
-                            return HTMLResponse(pages.pin_form(me, req.url.path + (f"?recipe={req.query_params['recipe']}" if re.fullmatch(r"[a-z0-9-]+", req.query_params.get("recipe", "")) else "")))
+                            return HTMLResponse(pages.pin_form(me, back(req)))
                         return HTMLResponse(pages.pin_form(me, "/", "Your changes were not saved: this device needs your PIN first. Go back and copy them before you continue."), 403)
                 try:
                     r = await fn(req, me)
@@ -142,7 +146,7 @@ def make(public):
         d, anon = need("recipe", s), public and not me
         if anon and pub.why_not(d):
             raise Missing()
-        return await bg(pages.recipe, st, d, me, eb, pub if anon else None, PUBLIC)
+        return await bg(pages.recipe, st, d, me, eb, pub if anon else None, PUBLIC, painter.on())
 
     @page("/img/{name}", who="any")
     async def img(req, me):
@@ -264,8 +268,8 @@ def make(public):
             st.archive("equipment", req.path_params["slug"], True, me["name"], WEB)
             return go("/changes")
 
-        def signed_in(cookie):
-            r = go("/")
+        def signed_in(cookie, to="/"):
+            r = go(to)
             r.set_cookie(COOKIE, cookie, max_age=400 * 86400, path="/", secure=True, httponly=True, samesite="lax")
             return r
 
@@ -327,7 +331,7 @@ def make(public):
         @page("/unlock", ("POST",))
         async def unlock(req, me):
             f = await req.form(); to = str(f.get("to", "/"))
-            to = to if re.fullmatch(r"/(?!/)[A-Za-z0-9/_-]*(\?recipe=[a-z0-9-]+)?", to) else "/"
+            to = safe(to)
             try:
                 await bg(people.unlock, me["id"], me["person"], str(f.get("pin", "")))
             except Problem as ex:
@@ -335,7 +339,7 @@ def make(public):
             return go(to)
 
         def you_page(me, **k):
-            return pages.you(st, me, PUBLIC, extra=pages.owner_tools(st, pub) + chef_pages.settings(chef) if me["owner"] else "", **k)
+            return pages.you(st, me, PUBLIC, keys=signin.keys(me["person"]), extra=pages.owner_tools(st, pub) + chef_pages.settings(chef) if me["owner"] else "", **k)
 
         @page("/you", who="edit")
         async def you(req, me):
@@ -346,6 +350,11 @@ def make(public):
             f = await req.form(); what = req.path_params["what"]
             g = lambda k: str(f.get(k, ""))
             try:
+                if what == "letin":
+                    k = signin.by_code(g("code"))
+                    if g("sure") != "1":
+                        return pages.let_in(k, me)
+                    return you_page(me, note=f"Done. The {signin.approve(g('code'), me['person'])} signs itself in within a few seconds.")
                 if what == "link":
                     if not me["owner"] and g("person") != me["person"]:
                         raise Missing()
@@ -380,6 +389,84 @@ def make(public):
             except Problem as ex:
                 return HTMLResponse(you_page(me, err=str(ex)), 400)
             return go("/you")
+
+        @page("/you/passkey/{kid}/remove", ("POST",), "edit")
+        async def passkey_rm(req, me):
+            signin.remove_key(req.path_params["kid"], me["person"])
+            return go("/you#passkeys")
+
+        @page("/signin", who="any")
+        async def signin_page(req, me):
+            to = safe(req.query_params.get("to", "/"))
+            return go(to) if me else pages.signin(to)
+
+        @page("/signin/code", ("POST",), "any")
+        async def signin_code(req, me):
+            f = await req.form(); r = go(f"/signin/wait?to={quote(safe(str(f.get('to', '/'))), safe='')}")
+            r.set_cookie(WAIT, signin.knock(label(req.headers.get("user-agent", ""))), max_age=600, path="/", secure=True, httponly=True, samesite="lax")
+            return r
+
+        @page("/signin/wait", who="any")
+        async def signin_wait(req, me):
+            to, s = safe(req.query_params.get("to", "/")), req.cookies.get(WAIT)
+            if cookie := signin.enter(s):
+                r = signed_in(cookie, to); r.delete_cookie(WAIT, path="/", secure=True, httponly=True, samesite="lax")
+                return r
+            k = signin.waiting(s)
+            return pages.waiting(k, to) if k else HTMLResponse(pages.signin(to, "That code has run out. Get a new one."), 410)
+
+        async def answer(req, fn):
+            """Passkey talk is JSON both ways."""
+            try:
+                return await fn(json.loads(await req.body() or b"{}"))
+            except Problem as ex:
+                return JSONResponse({"error": str(ex)}, 400)
+            except (ValueError, TypeError, AttributeError, KeyError):
+                return JSONResponse({"error": "That didn’t make sense. Reload the page and try again."}, 400)
+
+        @page("/signin/options", ("POST",), "any")
+        async def pk_options(req, me):
+            return Response(signin.get_options(), media_type="application/json")
+
+        @page("/signin/passkey", ("POST",), "any")
+        async def pk_use(req, me):
+            async def go_in(b):
+                cookie = await bg(signin.use_key, b["credential"], label(req.headers.get("user-agent", "")), me); to = safe(str(b.get("to", "/"))); r = JSONResponse({"to": to})
+                if cookie:
+                    r.raw_headers += [x for x in signed_in(cookie).raw_headers if x[0] == b"set-cookie"]
+                return r
+            return await answer(req, go_in)
+
+        @page("/you/passkey/options", ("POST",), "edit")
+        async def pk_new(req, me):
+            return Response(signin.new_options(me["person"]), media_type="application/json")
+
+        @page("/you/passkey/add", ("POST",), "edit")
+        async def pk_add(req, me):
+            async def add(b):
+                await bg(signin.add_key, me, b["credential"], label(req.headers.get("user-agent", "")))
+                return JSONResponse({"to": "/you#passkeys"})
+            return await answer(req, add)
+
+        @page("/recipes/{slug}/paint", ("GET", "POST"), "edit")
+        async def paint(req, me):
+            d = need("recipe", req.path_params["slug"])
+            if not painter.on() or d["archived"]:
+                raise Missing()
+            if req.method == "GET":
+                return pages.paint(st, d, painter.last(d["slug"]), painter.left(), me)
+            f = await req.form(); do = str(f.get("do", ""))
+            try:
+                if do == "use":
+                    painter.use(d["slug"], me["name"], pid=int(str(f.get("plate", "0")) or 0) if str(f.get("plate", "0")).isdigit() else 0)
+                    return go(f"/recipes/{d['slug']}/")
+                if do == "drop":
+                    painter.drop(d["slug"])
+                else:
+                    painter.start(d["slug"], me["name"], WEB, str(f.get("hint", "")))
+            except Problem as ex:
+                return HTMLResponse(pages.paint(st, d, painter.last(d["slug"]), painter.left(), me, str(ex)), 400)
+            return go(f"/recipes/{d['slug']}/paint")
 
         @page("/you/person/{pid}/remove", ("POST",), "edit")
         async def person_rm(req, me):
@@ -588,6 +675,15 @@ class Static(StaticFiles):
         r = super().file_response(*a, **k)
         r.headers["cache-control"] = "public, max-age=86400"
         return r
+
+
+def safe(to):
+    """Only ever back to a page of our own."""
+    return to if re.fullmatch(r"/(?!/)[A-Za-z0-9/_-]*(\?(recipe|req)=[A-Za-z0-9_-]{1,100})?", to) and not to.startswith("/signin") else "/"
+
+
+def back(req):
+    return safe(req.url.path + (f"?{req.url.query}" if req.url.query else "")) if req.method == "GET" else "/"
 
 
 def label(ua):

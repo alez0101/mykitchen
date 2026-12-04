@@ -10,6 +10,7 @@ A recipe book for one household. You write down what you cook and how it turned 
 - **Cooking mode**: one big step at a time, timers taken from the text, ingredients to tick off.
 - **Equipment and quirks**, so a recipe can be matched to the kitchen you have.
 - **Sharing**: recipes are open to anyone with the link, with previews and standard recipe data that other recipe apps can import. Equipment, preferences, history and editing are not. Any recipe can be set to "Just us".
+- **Pictures** (optional): have a dish painted by an image tool of your choice, and pick whether to use it.
 - **History**: every change shows who made it and can be undone. Nothing is deleted, only archived.
 - **Sous Chef** (optional, signed-in only): ask for a dish, rework a recipe, or send a photo of ingredients or a recipe card. It uses [Claude](https://platform.claude.com) with your own API key and a monthly spending limit.
 - **MCP connector**: your own AI assistants can read and edit the book, each with its own key you can revoke.
@@ -51,13 +52,19 @@ The same settings can live in `config.toml` in the data folder (`name`, `url`, `
 
 ## People and sign-in
 
-There are no passwords. Each phone or computer is added once with a one-time link, and changing anything asks for that person's six-digit PIN. Five wrong PINs lock it for 15 minutes. The owner adds and removes people on their own page (tap your name).
+There are no passwords. Each phone or computer is added once, and changing anything asks for that person's six-digit PIN. Five wrong PINs lock it for 15 minutes. There are three ways to add a device:
+
+- **A passkey** (fingerprint, face or screen lock). Add one on your own page, then use "Sign in" on the front page of any device that has it. It stands in for the PIN too.
+- **A code.** "Sign in" on the new device shows a code, and you type it on a device that is already in. Only approve a device you are holding: nobody should ever send you a code.
+- **A one-time link**, which is how a new person starts.
+
+ The owner adds and removes people on their own page (tap your name).
 
 Also there: **words that stay private**. Text that mentions one of them is left out of what visitors see, and a recipe that has one in its title, ingredients or method stays private until you reword it. Children's names are a good start. It matches words, not meaning, so still read a recipe before you share it widely.
 
 ```bash
 docker compose exec mykitchen python app/manage.py link sam        # a new device link
-docker compose exec mykitchen python app/manage.py reset-pin sam   # forgotten PIN
+docker compose exec mykitchen python app/manage.py reset-pin sam   # forgotten PIN; also removes their passkeys
 ```
 
 ## The Sous Chef
@@ -65,6 +72,21 @@ docker compose exec mykitchen python app/manage.py reset-pin sam   # forgotten P
 Make an API key in the [Anthropic Console](https://platform.claude.com), scoped to one workspace, and paste it on the owner's page. You pay Anthropic for what it uses. The limit starts at $10 a month and is counted by the app from what each call reports, so set a limit in the Console too if it matters.
 
 It can search recipes, read one, and propose a draft. It has no way to save. What you type, the recipes it reads, your equipment, what people avoid and any photos you send go to Anthropic.
+
+## Painting pictures
+
+MyKitchen can have a picture of a dish made, if you give it a command that makes one. The command gets the description on standard input and the path to write as its last argument, and must leave a PNG, JPEG or WebP there.
+
+```toml
+image_command = "/path/to/your-script"
+image_style = "A bright watercolour of one dish on a white table. No text."   # optional
+image_daily = 10        # pictures in 24 hours, for the whole household
+image_timeout = 600     # seconds
+```
+
+Each recipe then has "Paint a picture". You see the result before it is used. Assistants get a `paint_picture` tool, which only fills in a dish that has no picture yet. The dish's name, description and ingredients go to your command, without the words on the private list.
+
+**If your script calls an AI agent rather than a plain image API, run it in a sandbox.** Recipe text can come from anywhere, the command runs as the app's user, and an agent may follow instructions it finds. In Docker, the command has to exist inside the container, so you need an image of your own built on this one.
 
 ## Connecting an assistant
 
@@ -86,10 +108,11 @@ For your own look, put a `custom.css` in `custom/` in the data folder. It loads 
 ```bash
 python tests/test_setup.py      # a first install
 python tests/test_security.py   # sign-in, sharing, the connector, misuse
+python tests/test_signin.py     # passkeys, codes and painting
 python tests/test_chef.py       # the Sous Chef, against a stand-in for Anthropic (free)
 ```
 
-`tests/ui.mjs` and `tests/chef_ui.mjs` are Playwright walk-throughs. The comment at the top of each says how to run it.
+`tests/ui.mjs`, `tests/signin_ui.mjs` and `tests/chef_ui.mjs` are Playwright walk-throughs. The comment at the top of each says how to run it.
 
 ## Good to know
 

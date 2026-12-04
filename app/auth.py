@@ -50,7 +50,7 @@ class People:
         with self.st.tx() as db:
             for g in db.execute("SELECT id FROM grants WHERE person=?", (pid,)).fetchall():
                 db.execute("UPDATE grants SET revoked=1 WHERE id=?", (g["id"],)); db.execute("DELETE FROM oauth_tokens WHERE grant_id=?", (g["id"],))
-            for t in ("devices", "links"):
+            for t in ("devices", "links", "passkeys", "knocks"):
                 db.execute(f"DELETE FROM {t} WHERE person=?", (pid,))
             db.execute("DELETE FROM people WHERE id=?", (pid,))
 
@@ -72,9 +72,13 @@ class People:
             p = self.link(t)
             if not p or db.execute("UPDATE links SET used=1 WHERE hash=? AND used=0", (h(t),)).rowcount != 1:
                 raise Problem("That link has been used or has run out. Ask for a new one.")
-            d = secrets.token_urlsafe(32)
-            db.execute("INSERT INTO devices (hash,person,label,created,seen) VALUES (?,?,?,?,?)", (h(d), p["id"], label[:80], now(), now()))
-            return d
+            return self.add_device(p["id"], label)
+
+    def add_device(self, pid, label):
+        d = secrets.token_urlsafe(32)
+        with self.st.tx() as db:
+            db.execute("INSERT INTO devices (hash,person,label,created,seen) VALUES (?,?,?,?,?)", (h(d), pid, label[:80], now(), now()))
+        return d
 
     def device(self, token):
         if not token:

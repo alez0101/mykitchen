@@ -338,3 +338,16 @@ html:not(.js) .chips { display: none; }
 .msg .pics a { display: block; }
 .msg .pics img { width: auto; height: 150px; max-width: 100%; object-fit: cover; border-radius: 2px; }
 .msg .pics a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- signing in, painting ---------- */
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 var(--space-2xl); }
+.ways p + * { margin-top: var(--space-md); }
+.paper > .aside { margin-top: var(--space-2xl); }
+[data-passkey] .err { margin-top: var(--space-sm); }
+.bigcode { margin-top: var(--space-xl); font-family: var(--font-display); font-weight: 300; font-size: var(--text-display-s); line-height: 1.1; letter-spacing: 0; color: var(--color-ink); font-variant-numeric: tabular-nums; user-select: all; }
+.bigcode + .by { margin-top: var(--space-md); }
+.paints { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-xl); max-width: 56rem; margin-top: var(--space-xl); }
+.paints figure { max-width: 27rem; margin: 0; padding: var(--space-sm); }
+.paints figcaption { padding: var(--space-sm) var(--space-2xs) var(--space-2xs); color: var(--color-ink); }
+.paints + .acts { margin-top: var(--space-lg); }
+.by--plate { margin-top: var(--space-sm); }

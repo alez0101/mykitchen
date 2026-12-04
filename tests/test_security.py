@@ -37,7 +37,7 @@ try:
     # ---- a stranger
     s = C()
     for u in ("/kitchen/", "/recipes/microwave-popcorn/history", "/recipes/microwave-popcorn/made", "/kitchen/cooktop/edit", "/img/kitchen-640.webp", "/changes", "/you", "/connect?req=x", "/recipes/new", "/nope", "/recipes/microwave-popcorn/edit"):
-        r = s.get(u); ok(f"stranger {u}", r.status_code == 401 and "popcorn" not in r.text.lower() and "cooktop" not in r.text.lower(), r.status_code)
+        r = s.get(u); ok(f"stranger {u}", r.status_code == 401 and not re.search("popcorn|cooktop", re.sub(r'href="/signin[^"]*"', "", r.text), re.I), r.status_code)
     GONE = re.compile(r"Pip\b|Juno|Robin\b|Initech|avoids|>Equipment<|/kitchen/|KitchenAid|/edit|/history|/made\"|/changes|We made this|Last changed", re.I)
     t = s.get("/"); slugs = set(re.findall(r'href="/recipes/([a-z0-9-]+)/"', t.text)); ok("visitor home", t.status_code == 200 and len(slugs) >= 14 and not GONE.search(t.text), GONE.findall(t.text)[:5])
     for x in slugs:

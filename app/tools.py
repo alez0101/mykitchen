@@ -29,7 +29,7 @@ Verdict = Literal["tested", "tweaks"]
 Slug = Annotated[str, Field(max_length=100)]
 
 
-def register(mcp: FastMCP, st, public, pub, provider):
+def register(mcp: FastMCP, st, public, pub, provider, painter):
     def caller(write=False):
         t = get_access_token()
         if write and WRITE not in t.scopes:
@@ -141,6 +141,14 @@ def register(mcp: FastMCP, st, public, pub, provider):
         """Take out something the kitchen no longer has, or bring it back with restore=true."""
         e = st.archive("equipment", slug, not restore, *caller(True))
         return {"slug": slug, "archived": e["archived"]}
+
+    if painter.on():
+        @mcp.tool(annotations=RW)
+        async def paint_picture(slug: Slug, hint: Annotated[str, Field(description="How it should look, such as 'in a blue bowl'. Leave out to go by the recipe.", max_length=300)] = "") -> dict:
+            """Have a picture of a dish painted. It takes a minute or two. If the dish has no picture it is used at once; otherwise it waits on the recipe's paint page for a person to choose."""
+            who = caller(True)
+            painter.start(slug, *who, hint=hint, auto=True)
+            return {"started": True, "will_be_used_automatically": not st.get("recipe", slug)["photo"], "see_it_at": f"{public}/recipes/{slug}/paint", "left_today": painter.left()}
 
     @mcp.tool(annotations=RO)
     def get_household() -> dict:

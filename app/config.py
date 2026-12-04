@@ -21,6 +21,9 @@ FOOTER = str(_get("footer", ""))
 HOST, PORT = str(_get("host", "127.0.0.1")), int(_get("port", 8799))
 HOME_HOST, HOME_PORT = str(_get("home_host", "127.0.0.1")), int(_get("home_port", 0))  # 0: no read-only home door
 REDIRECTS = {str(k): str(v) for k, v in _c.get("redirects", {}).items()}  # old recipe slug -> new one
+IMAGE_COMMAND = str(_get("image_command", ""))  # makes a picture: gets the description on stdin and a path to write as its last argument. Empty: no painting
+IMAGE_STYLE = str(_get("image_style", ""))
+IMAGE_DAILY, IMAGE_TIMEOUT = int(_get("image_daily", 10)), int(_get("image_timeout", 600))
 CUSTOM = DATA / "custom"  # custom.css and anything it uses, for a theme of your own
 
 try:

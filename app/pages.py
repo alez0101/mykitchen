@@ -42,7 +42,7 @@ def plate(title, img, sizes, eager=False):
 
 def page(title, desc, body, me=None, cls="", edit_base="", bare=False, anon=False, head="", scripts=()):
     here = lambda k: ' aria-current="page"' if cls == k else ""
-    right = f'<nav class="mast__me" aria-label="You"><a href="/you"{here("you")}>{e(me["name"])}</a></nav>' if me else ""
+    right = f'<nav class="mast__me" aria-label="You"><a href="/you"{here("you")}>{e(me["name"])}</a></nav>' if me else "" if cls == "signin" else f'<nav class="mast__me" aria-label="You"><a href="{edit_base}/signin">Sign in</a></nav>'
     nav = "" if bare else f'<nav aria-label="Main"><a href="/#recipes"{here("home")}>Recipes</a>{"" if anon else f"""<a href="/kitchen/"{here("kitchen")}>Equipment</a>"""}{f"""<a href="/chef"{here("chef")}>Sous Chef</a>""" if me else ""}</nav>'
     foot = "" if bare else f'<p class="foot__note">{e(config.FOOTER)}{"" if anon else f""" <a href="{edit_base}/changes">See what changed</a>"""}</p>'
     return f"""<!doctype html>
@@ -166,7 +166,7 @@ def home(st, has_kitchen, me, eb, pub=None, base=""):
 """, me, "home", eb, anon=bool(pub), head=og(NAME, "The dishes we cook at home, and how each turned out.", base + "/", f"{base}/img/{lead['photo']}-share.jpg" if lead and lead["photo"] else "") if base else "")
 
 
-def recipe(st, d, me, eb, pub=None, base=""):
+def recipe(st, d, me, eb, pub=None, base="", paints=False):
     why = None if pub else (st.pub.why_not(d) if base else None)
     household = [] if pub else st.household()
     everyone = st.all("recipe")
@@ -196,7 +196,7 @@ def recipe(st, d, me, eb, pub=None, base=""):
     share = f'<button class="btn" type="button" data-share="{e(url)}" data-title="{e(d["title"])}">Share it</button>' if base and not why else ""
     tools = ""
     if not pub:
-        tools = f'<a class="btn" href="{eb}/recipes/{d["slug"]}/made">We made this</a><a class="link" href="{eb}/recipes/{d["slug"]}/edit">Edit the recipe</a>{f"""<a class="link" href="/chef?recipe={d["slug"]}">Ask the Sous Chef</a>""" if me else ""}<a class="link" href="{eb}/recipes/{d["slug"]}/history">History</a>'
+        tools = f'<a class="btn" href="{eb}/recipes/{d["slug"]}/made">We made this</a><a class="link" href="{eb}/recipes/{d["slug"]}/edit">Edit the recipe</a>{f"""<a class="link" href="/chef?recipe={d["slug"]}">Ask the Sous Chef</a>""" if me else ""}{f"""<a class="link" href="/recipes/{d["slug"]}/paint">Paint a picture</a>""" if me and paints else ""}<a class="link" href="{eb}/recipes/{d["slug"]}/history">History</a>'
     seen = "" if pub or not base else f'<p class="by">{"Only your household can see this one. " + e(why) if why else "Anyone with the link can see this recipe. They don’t see equipment, who avoids what, or the times you made it."}</p>'
     return page(f'{d["title"]}, {NAME}', about[:150], f"""
 {arch}<article data-recipe="{d['slug']}">
@@ -205,7 +205,7 @@ def recipe(st, d, me, eb, pub=None, base=""):
 <p class="rhead__desc">{inline(d['description'])}</p>
 <div class="acts"><button class="btn" type="button" data-cook>Start cooking</button>{share}{tag(d['status'])}</div><p class="by" role="status" data-shared></p>
 <dl class="facts">{dl}</dl></div>
-<div class="rhead__print stock">{plate(d['title'], d['photo'], '(min-width: 60rem) 600px, 92vw', eager=True)}</div>
+<div class="rhead__print stock">{plate(d['title'], d['photo'], '(min-width: 60rem) 600px, 92vw', eager=True)}{f"""<p class="by by--plate"><a class="link" href="/recipes/{d["slug"]}/paint">Paint a picture of it</a></p>""" if me and paints and not d["photo"] else ""}</div>
 </header>
 {f'<div class="container slips">{hand}</div>' if hand else ''}
 <div class="container work">
@@ -248,9 +248,9 @@ def kitchen(st, has_kitchen, me, eb):
 
 
 # ---------- forms ----------
-def wrap(title, lead, inner, me=None, bare=False, err="", cls="", eb=""):
+def wrap(title, lead, inner, me=None, bare=False, err="", cls="", eb="", head="", scripts=()):
     er = f'<p class="err" role="alert">{e(err)}</p>' if err else ""
-    return page(f"{title}, {NAME}", title, f'<section class="container paper"><h1 class="display-s">{e(title)}</h1>{f"<p class=lead>{lead}</p>" if lead else ""}{er}{inner}</section>', me, cls, eb, bare)
+    return page(f"{title}, {NAME}", title, f'<section class="container paper"><h1 class="display-s">{e(title)}</h1>{f"<p class=lead>{lead}</p>" if lead else ""}{er}{inner}</section>', me, cls, eb, bare, head=head, scripts=scripts)
 
 
 def field(name, label, val="", help_="", kind="text", rows=0, **at):
@@ -358,7 +358,7 @@ def changes(st, rows, me, title="What changed", d=None, err=""):
 def pin_form(me, to, err=""):
     return wrap("Your PIN, please", "This device can read. Enter your PIN once to make changes on it.", f"""
 <form class="form form--s" method="post" action="/unlock"><input type="hidden" name="to" value="{e(to)}">{field('pin', f'PIN for {e(me["name"])}', kind='password', inputmode='numeric', autocomplete='current-password', maxlength=6, required=True, autofocus=True)}
-<div class="acts"><button class="btn btn--main" type="submit">Unlock</button></div></form>""", me, err=err)
+<div class="acts"><button class="btn btn--main" type="submit">Unlock</button></div></form><div class="form" data-needs-passkey hidden>{passkey(to, "Use a passkey instead", quiet=True)}</div>""", me, err=err, scripts=("signin",))
 
 
 def join(p, err="", ok=True):
@@ -369,37 +369,86 @@ def join(p, err="", ok=True):
 <form class="form form--s" method="post">{pin}<div class="acts"><button class="btn btn--main" type="submit">Add this device</button></div></form>""", bare=True, err=err)
 
 
-def locked(path=""):
-    if path == "/connect":
-        return wrap("Sign in here first", "This browser isn’t signed in to the kitchen. Open your device link in it, then start connecting again.", "", bare=True)
-    return wrap("This page is just for us", "The recipes are open to everyone, though.", '<div class="acts"><a class="btn" href="/">See the recipes</a></div>', bare=True)
+def locked(to="/"):
+    if to.startswith("/connect"):
+        return wrap("Sign in here first", "This browser isn’t signed in to the kitchen. Once it is, you’ll come straight back here.", f'<div class="acts"><a class="btn" href="/signin?to={quote(to, safe="")}">Sign in</a></div>', bare=True, cls="signin")
+    return wrap("This page is just for us", "The recipes are open to everyone, though.", f'<div class="acts"><a class="btn" href="/">See the recipes</a><a class="link" href="/signin?to={quote(to, safe="")}">Sign in</a></div>', bare=True, cls="signin")
+
+
+def passkey(to, label="Use a passkey", quiet=False):
+    return f'<div data-passkey="use" data-to="{e(to)}" hidden><button class="btn{"" if quiet else " btn--main"}" type="button">{label}</button><p class="err" role="alert" hidden></p></div>'
+
+
+def signin(to, err=""):
+    return wrap("Sign in", "For the people who cook here.", f"""
+<div class="ways"><section data-needs-passkey hidden><h2 class="h-sub">With a passkey</h2><p>Your fingerprint, face or screen lock, if you’ve added one here before.</p>{passkey(to)}</section>
+<section><h2 class="h-sub">With a device that’s already in</h2><p>This one shows a code. You type it on a phone or computer that’s signed in.</p>
+<form method="post" action="/signin/code"><input type="hidden" name="to" value="{e(to)}"><button class="btn" type="submit">Get a code</button></form></section></div>
+<p class="aside">Neither of those? Ask whoever looks after this kitchen for a link.</p>""", bare=True, err=err, cls="signin", scripts=("signin",))
+
+
+def waiting(k, to):
+    # The page asks again by itself until the code is approved. It works with scripts off.
+    return wrap("Type this on your other device", "There, tap your name, then “Let another device in”.", f"""
+<p class="bigcode" aria-label="{' '.join(k['code'])}">{k['code'][:4]} {k['code'][4:]}</p><p class="by" role="status">Waiting. The code lasts ten minutes.</p>
+<div class="acts"><a class="link" href="/signin?to={quote(to, safe='')}">Start over</a></div>""", bare=True, cls="signin", head='<meta http-equiv="refresh" content="4">\n')
+
+
+def let_in(k, me):
+    return wrap("Let this device in?", "", f"""
+<p class="lead">A <strong>{e(k['label'])}</strong> is showing the code <strong>{k['code'][:4]} {k['code'][4:]}</strong>. It will be signed in as {e(me['name'])}.</p>
+<p class="err">Only say yes if you are holding it yourself. Nobody should ever ask you for this code or send you one.</p>
+<form class="form" method="post" action="/you/letin"><input type="hidden" name="code" value="{k['code']}"><div class="acts"><button class="btn btn--main" type="submit" name="sure" value="1">Let it in</button><a class="link" href="/you">No</a></div></form>""", me)
+
+
+def paint(st, d, p, left, me, err=""):
+    s = p["state"] if p else ""
+    if s == "painting":
+        body = '<p class="lead" role="status">Painting. It takes a minute or two, and this page shows it when it’s done. You can leave and come back.</p>'
+    else:
+        new = ""
+        if s == "ready":
+            new = f"""<div class="paints"><figure class="stock">{plate("The new picture", p["photo"], "(min-width: 60rem) 440px, 92vw", eager=True)}<figcaption>New</figcaption></figure>{f'<figure class="stock">{plate("The picture now", d["photo"], "(min-width: 60rem) 440px, 92vw")}<figcaption>Now</figcaption></figure>' if d["photo"] else ''}</div>
+<form class="acts" method="post"><input type="hidden" name="plate" value="{p['id']}"><button class="btn btn--main" type="submit" name="do" value="use">Use the new one</button><button class="btn" type="submit" name="do" value="drop">Throw it away</button></form>"""
+        elif d["photo"]:
+            new = f'<div class="paints"><figure class="stock">{plate("The picture now", d["photo"], "(min-width: 60rem) 440px, 92vw", eager=True)}<figcaption>Now</figcaption></figure></div>'
+        if s == "failed":
+            err = err or p["why"]
+        body = f"""{new}<form class="form" method="post">{field('hint', 'Anything it should show' if s != 'ready' else 'Or try again. What should change?', p['hint'] if p and s in ('ready', 'failed') else '', 'In a blue bowl, or with the sauce on the side. Leave it empty and it goes by the recipe.', rows=3, maxlength=300)}
+<div class="acts"><button class="btn{'' if s == 'ready' else ' btn--main'}" type="submit" name="do" value="paint"{'' if left else ' disabled'}>{'Paint another' if s == 'ready' else 'Paint it'}</button><a class="link" href="/recipes/{d['slug']}/">Back to the recipe</a></div></form>
+<p class="by">{left} left today. The dish’s name, description and ingredients go to the image service. Names on your private list don’t.</p>"""
+    return wrap(f"A picture of {d['title']}", "" if s == "painting" else "Nothing changes until you choose it.", body, me, err=err, head='<meta http-equiv="refresh" content="6">\n' if s == "painting" else "")
 
 
 def message(title, lead, me=None):
     return wrap(title, e(lead), '<div class="acts"><a class="btn" href="/">Back to the kitchen</a></div>', me, bare=not me)
 
 
-def you(st, me, public, err="", link=None, key=None, kname="", extra=""):
-    dev = "".join(f'<li><div class="log"><div><p class="row__name">{e(d["label"])}{" (this one)" if d["id"] == me["id"] else ""}</p><p class="by">Added {when(d["created"])}. Last used {when(d["seen"]).split(",")[0]}.</p></div><form method="post" action="/you/device/{d["id"]}/remove"><button class="link link--btn" type="submit">Remove</button></form></div></li>' for d in st.q("SELECT * FROM devices WHERE person=? ORDER BY seen DESC, id DESC", me["person"]))
+def you(st, me, public, err="", link=None, key=None, kname="", extra="", keys=(), note=""):
+    dev = "".join(f'<li><div class="log"><div><p class="row__name">{e(d["label"])}{" (this one)" if d["id"] == me["id"] else ""}</p><p class="by">Added {when(d["created"])}. Last used {when(d["seen"]).split(",")[0]}.</p></div><form method="post" action="/you/device/{d["id"]}/remove"><button class="link link--btn" type="submit">{"Sign out" if d["id"] == me["id"] else "Remove"}</button></form></div></li>' for d in st.q("SELECT * FROM devices WHERE person=? ORDER BY seen DESC, id DESC", me["person"]))
     ag = "".join(f'<li><div class="log"><div><p class="row__name">{e(g["name"])}</p><p class="by">{"Can read and make changes" if "write" in g["scopes"] else "Can only read"}. {"Last used " + when(g["used"]) if g["used"] else "Not used yet"}.</p></div><form method="post" action="/you/agent/{g["id"]}/remove"><button class="link link--btn" type="submit">Disconnect</button></form></div></li>' for g in st.q("SELECT * FROM grants WHERE person=? AND revoked=0 ORDER BY id DESC", me["person"]))
     links = "".join(f'<option value="{p["id"]}"{" selected" if p["id"] == me["person"] else ""}>{e(p["name"])}</option>' for p in st.q("SELECT id,name FROM people WHERE ? OR id=? ORDER BY name", me["owner"], me["person"]))
     made = f'<div class="slip stock slip--alone" role="status"><h2>Open this on the new device</h2><p class="code">{e(link)}</p><p>It works once, for the next 24 hours. Send it privately: whoever opens it is in.</p></div>' if link else ""
     if key:
         made = f'<div class="slip stock slip--alone" role="status"><h2>Key for {e(kname)}</h2><p>Address</p><p class="code">{e(public)}/mcp</p><p>Header</p><p class="code">Authorization: Bearer {e(key)}</p><p>This is the only time the key is shown.</p></div>'
     avoid = "\n".join(next(p["avoids"] for p in st.household() if p["id"] == me["person"]))
-    return wrap(me["name"], "Your assistants, your devices, and what you’d rather not eat.", f"""{made}
+    return wrap(me["name"], "Your assistants, your devices, and what you’d rather not eat.", f"""{made}{f'<div class="slip stock slip--alone" role="status"><p>{e(note)}</p></div>' if note else ""}
 <h2 class="h-sub">Assistants connected as you</h2>
 {f'<ul class="rows">{ag}</ul>' if ag else '<p>None yet.</p>'}
 <p class="aside">In the Claude app or on claude.ai, add a custom connector with the address <span class="code">{e(public)}/mcp</span>, then approve it here. Any other assistant needs a key:</p>
 <form class="form form--row" method="post" action="/you/key">{field('name', 'Which assistant', '', required=True, maxlength=40, placeholder='Hermes')}{choice('write', 'It can', {'1': 'Read and change', '0': 'Only read'}, '1')}<button class="btn" type="submit">Make a key</button></form>
-<h2 class="h-sub">Devices</h2><ul class="rows">{dev}</ul>
+<h2 class="h-sub" id="devices">Devices</h2><ul class="rows">{dev}</ul>
+<form class="form form--row" method="post" action="/you/letin">{field('code', 'Let another device in', placeholder='Its code, like ABCD 2345', autocomplete='off', maxlength=12, required=True)}<button class="btn" type="submit">Next</button></form>
 <form class="form form--row" method="post" action="/you/link"><div class="f"><label for="person">Add a device for</label><select id="person" name="person">{links}</select></div><button class="btn" type="submit">Make a link</button></form>
+<h2 class="h-sub" id="passkeys">Passkeys</h2><p>Sign in with your fingerprint, face or screen lock. It stands in for your PIN too.</p>
+{'<ul class="rows">' + "".join(f'<li><div class="log"><div><p class="row__name">{e(k["label"])}</p><p class="by">Added {when(k["created"])}. {"Last used " + when(k["used"]) if k["used"] else "Not used yet"}.</p></div><form method="post" action="/you/passkey/{k["id"]}/remove"><button class="link link--btn" type="submit">Remove</button></form></div></li>' for k in keys) + '</ul>' if keys else ''}
+<div class="form" data-needs-passkey hidden><div data-passkey="new" hidden><button class="btn" type="button">Add a passkey on this device</button><p class="err" role="alert" hidden></p></div></div>
 {extra}
 <h2 class="h-sub">What you avoid</h2>
 <form class="form" method="post" action="/you/avoids">{field('avoids', 'One thing to a line', avoid, 'Recipes that use it get a note with your name on it.', rows=4)}<div class="acts"><button class="btn" type="submit">Save</button></div></form>
 <h2 class="h-sub">Change your PIN</h2>
 <form class="form form--row" method="post" action="/you/pin">{field('old', 'PIN now', kind='password', inputmode='numeric', autocomplete='current-password', maxlength=6, required=True)}{field('pin', 'New PIN', kind='password', inputmode='numeric', autocomplete='new-password', maxlength=6, required=True)}<button class="btn" type="submit">Change it</button></form>
-""", me, err=err, cls="you")
+""", me, err=err, cls="you", scripts=("signin",))
 
 
 def consent(client, host, rid, me, err=""):
