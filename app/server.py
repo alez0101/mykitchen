@@ -373,7 +373,7 @@ def make(public):
                     except ValueError as ex:
                         raise Problem(str(ex)) from None
                 elif what in ("chefkey", "cheflimit", "chefoff"):
-                    if not me["owner"]:
+                    if not me["owner"] or config.CHEF_LIMIT:
                         raise Missing()
                     if what == "cheflimit":
                         chef.set_limit(g("limit"))

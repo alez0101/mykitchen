@@ -1,5 +1,5 @@
-"""Command line help. python app/manage.py link <person> | people | add <name> [--owner] | reset-pin <person> | samples | kitchen-photo <file>"""
-import sys
+"""Command line help. python app/manage.py link <person> | people | add <name> [--owner] | reset-pin <person> | samples | kitchen-photo <file> | chef-key (asks for the key, or reads it from standard input; empty erases it)"""
+import asyncio, getpass, sys
 from pathlib import Path
 
 import config, photos, samples
@@ -28,6 +28,10 @@ def main(a):
             print(samples.load(st, config.DATA))
         case ["kitchen-photo", f]:
             photos.store(Path(f), "kitchen", config.DATA, name="kitchen"); print("Done. Restart the app to see it.")
+        case ["chef-key"]:
+            from chef import Chef
+            c = Chef(st, config.DATA); asyncio.run(c.set_key(getpass.getpass("Anthropic API key (nothing shows as you paste): ") if sys.stdin.isatty() else sys.stdin.read()))
+            print(f"The Sous Chef is on, up to ${c.limit():g} a month." if c.key() else "The key is erased. The Sous Chef is off.")
         case _:
             sys.exit(__doc__)
 

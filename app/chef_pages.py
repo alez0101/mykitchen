@@ -1,6 +1,7 @@
 """The Sous Chef's pages. Same card stock, same faces."""
 import difflib, json
 
+import config
 from pages import NAME, choice, field, page, tag, when
 from store import KINDS
 from text import bullets, conflicts, e, ingredients, inline, lines, plain, steps
@@ -110,6 +111,9 @@ def chat(chef, st, pub, c, me, err=""):
 
 def settings(chef):
     has = bool(chef.key())
+    if config.CHEF_LIMIT:
+        return f"""<h2 class="h-sub" id="souschef">Sous Chef</h2>
+<p>{"It’s switched on." if has else "It’s not switched on yet."} Whoever runs this kitchen’s server looks after its key and its monthly limit. This month it has used ${chef.spent():.2f} of ${chef.limit():.2f}.</p>"""
     return f"""<h2 class="h-sub" id="souschef">Sous Chef</h2>
 <p>{"It’s switched on." if has else "It needs an Anthropic API key to switch on. In the Anthropic Console, make a key just for this, scoped to one workspace, then paste it here. It’s kept on your own server."} This month it has used ${chef.spent():.2f} of ${chef.limit():.2f}.</p>
 <form class="form form--row" method="post" action="/you/chefkey">{field('key', 'Replace the key' if has else 'Anthropic API key', kind='password', autocomplete='off', placeholder='sk-ant-…', maxlength=300, required=True)}<button class="btn" type="submit">{'Replace it' if has else 'Switch it on'}</button></form>

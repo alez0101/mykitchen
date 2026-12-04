@@ -71,6 +71,8 @@ docker compose exec mykitchen python app/manage.py reset-pin sam   # forgotten P
 
 Make an API key in the [Anthropic Console](https://platform.claude.com), scoped to one workspace, and paste it on the owner's page. You pay Anthropic for what it uses. The limit starts at $10 a month and is counted by the app from what each call reports, so set a limit in the Console too if it matters.
 
+Running a kitchen for someone else, with a key you pay for? Put `chef_limit = 5` (dollars a month) in their `config.toml` and add the key with `python app/manage.py chef-key`. Their owner's page then shows what was used, but can't change the limit or the key.
+
 It can search recipes, read one, and propose a draft. It has no way to save. What you type, the recipes it reads, your equipment, what people avoid and any photos you send go to Anthropic.
 
 ## Painting pictures

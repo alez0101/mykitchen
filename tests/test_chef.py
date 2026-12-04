@@ -85,6 +85,17 @@ try:
     a.post("/you/person", who="Kit"); K = C("kit", "918273"); K.post("/unlock", pin="918273"); kc = K.ask("salt")[0]; r = K.post("/chef", say="slow one"); ok("not while it's answering", a.post("/you/person/kit/remove").status_code == 400 and K.get("/chef").status_code == 200); K.get(r.headers["location"] + "/live"); ok("removed with conversations", a.post("/you/person/kit/remove").status_code == 303 and not db.execute("SELECT 1 FROM chats WHERE person='kit'").fetchone() and not db.execute("SELECT 1 FROM chat_log WHERE chat=?", (kc,)).fetchone())
     cid = a.ask("salt")[0]; a.post(f"/chef/{cid}/remove"); ok("deleted", a.get(f"/chef/{cid}").status_code == 404 and not db.execute("SELECT 1 FROM chat_log WHERE chat=?", (cid,)).fetchone())
     ok("key not in database", GOOD not in "\n".join(db.iterdump())); a.post("/you/chefoff"); ok("switched off", not k.exists() and a.post("/chef", say="hi").status_code == 400)
+    # ---- someone else pays: the limit is in the settings, and the owner's page can't touch it or the key
+    srv.terminate(); srv.wait(10); env["KITCHEN_CHEF_LIMIT"] = "3"; srv = subprocess.Popen([PY, ROOT / "app/server.py"], env=env)
+    for _ in range(100):
+        try: httpx.get(P + "/healthz"); break
+        except httpx.HTTPError: time.sleep(0.1)
+    cli = lambda key: subprocess.run([PY, ROOT / "app/manage.py", "chef-key"], env=env, input=key, capture_output=True, text=True)
+    t = a.get("/you").text; ok("hosted: no forms", "of $3.00" in t and "not switched on yet" in t and "/you/chef" not in t, t[-900:]); ok("hosted: says who", "whoever runs this kitchen’s server can add." in a.get("/chef").text)
+    ok("hosted: bad key refused", cli("sk-ant-api03-nope").returncode == 1 and not k.exists()); r = cli(GOOD + "\n"); ok("hosted: key from the server", r.returncode == 0 and "up to $3" in r.stdout and GOOD not in r.stdout + r.stderr and k.read_text() == GOOD and oct(k.stat().st_mode)[-3:] == "600", r)
+    for w, f in (("cheflimit", {"limit": "99"}), ("chefkey", {"key": "sk-ant-usr-GOOD"}), ("chefoff", {})): ok("hosted: owner can't " + w, a.post("/you/" + w, **f).status_code == 404)
+    ok("hosted: untouched", k.read_text() == GOOD and "of $3.00" in a.get("/you").text); db.execute("DELETE FROM chef_spend"); db.commit(); ok("hosted: works", "Salt it" in (a.ask("salt")[1] or "")); db.execute("INSERT INTO chef_spend (month,person,chat,dollars,usage,at) SELECT month,'sam',0,2.9,'{}',at FROM chef_spend LIMIT 1"); db.commit(); ok("hosted: limit holds", a.post("/chef", say="hi").status_code == 400 and "whoever runs" in a.get("/chef").text); cli(""); ok("hosted: erased", not k.exists())
+    ok("hosted: silly limit refused", subprocess.run([PY, ROOT / "app/server.py"], env={**env, "KITCHEN_CHEF_LIMIT": "lots"}, capture_output=True, timeout=20).returncode == 1)
 finally:
     srv.terminate(); fake.kill(); srv.wait(10); shutil.rmtree(tmp, ignore_errors=True)
 print(f"{n[0]} passed, {n[1]} failed"); sys.exit(bool(n[1]))

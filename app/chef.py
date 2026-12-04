@@ -164,7 +164,7 @@ class Chef:
         tmp.replace(self.keyfile)
 
     def limit(self):
-        return float(self.st.setting("chef_limit", "10"))
+        return float(config.CHEF_LIMIT) if config.CHEF_LIMIT else float(self.st.setting("chef_limit", "10"))
 
     def set_limit(self, text):
         try:
@@ -183,11 +183,12 @@ class Chef:
             db.execute("INSERT INTO chef_spend (month,person,chat,dollars,usage,at) VALUES (?,?,?,?,?,?)", (f"{today():%Y-%m}", person, chat, dollars, json.dumps(usage), now()))
 
     def why_closed(self):
+        who = "whoever runs this kitchen’s server" if config.CHEF_LIMIT else self.st.owner_name()
         if not self.key():
-            return f"The Sous Chef isn’t set up yet. It needs an Anthropic key, which {self.st.owner_name()} can add on their own page."
+            return f"The Sous Chef isn’t set up yet. It needs an Anthropic key, which {who} can add{"" if config.CHEF_LIMIT else " on their own page"}."
         busy = sum(not t.done for t in self.turns.values())
         if self.spent() + RESERVE * (busy + 1) > self.limit():
-            return f"The Sous Chef has reached this month’s spending limit. It’s back on the 1st, or {self.st.owner_name()} can raise the limit."
+            return f"The Sous Chef has reached this month’s spending limit. It’s back on the 1st, or {who} can raise the limit."
         return None
 
     # ---------- conversations ----------
