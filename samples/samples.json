@@ -1,0 +1,23 @@
+{
+ "equipment": [
+  {"slug": "oven", "name": "Oven", "size": "5 cu ft", "note": "Runs about 10 degrees hot"},
+  {"slug": "stovetop", "name": "Stovetop", "size": "4 burners", "note": ""},
+  {"slug": "sheet-pan", "name": "Sheet pan", "size": "13x18 in", "note": "Two of them"},
+  {"slug": "large-pot", "name": "Large pot", "size": "6 qt", "note": ""},
+  {"slug": "square-baking-pan", "name": "Square baking pan", "size": "8x8 in", "note": "Metal, so it browns faster than glass"}
+ ],
+ "note": [
+  {"slug": "no-stand-mixer", "type": "quirk", "title": "No stand mixer", "body": "Anything kneaded or whipped is done by hand."},
+  {"slug": "small-freezer", "type": "quirk", "title": "Small freezer", "body": "Room for a few flat bags, not a big batch."}
+ ],
+ "recipe": [
+  {"slug": "weeknight-tomato-pasta", "title": "Weeknight Tomato Pasta", "kind": "dinner", "status": "untested", "description": "Pantry spaghetti with burst cherry tomatoes and plenty of garlic.", "serves": "4", "active_time": "15 min", "total_time": "25 min", "source": "MyKitchen sample",
+   "ingredients": "12 oz spaghetti\n3 tbsp olive oil\n4 cloves garlic, sliced\n2 pints cherry tomatoes\n1/2 tsp salt, plus more for the water\nPinch of red pepper flakes\n1/2 cup grated parmesan\nHandful of basil leaves", "steps": "Bring a large pot of well-salted water to a boil.\nWarm the oil over medium heat. Add the garlic and pepper flakes and cook 1 min, until fragrant.\nAdd the tomatoes and salt. Cook 10 min, stirring now and then, until most have burst.\nBoil the spaghetti for 1 minute less than the packet says. Save a cup of the water, then drain.\nToss the pasta in the sauce with a splash of the water for 1 min, until glossy.\n- Add more water if it looks tight.\nOff the heat, stir in the parmesan and basil.", "next_time": "Check how salty the parmesan makes it before adding more.", "notes": "## Notes\n- A can of whole tomatoes, crushed by hand, stands in for fresh in winter.", "equipment": "- Large pot\n- Wide skillet", "gear": ["stovetop", "large-pot"]},
+  {"slug": "sheet-pan-lemon-chicken", "title": "Sheet-Pan Lemon Chicken", "kind": "dinner", "status": "untested", "description": "Chicken thighs, potatoes and lemon, all on one pan.", "serves": "4", "active_time": "15 min", "total_time": "1 hr", "source": "MyKitchen sample",
+   "ingredients": "# Pan\n8 bone-in, skin-on chicken thighs\n1 1/2 lb small potatoes, halved\n1 lemon, sliced\n# Coating\n3 tbsp olive oil\n1 1/2 tsp salt\n2 tsp dried oregano\n3 cloves garlic, grated", "steps": "Heat the oven to 425°F.\nMix the coating. Toss the potatoes in half of it on a sheet pan, cut side down.\nRub the rest over the chicken. Set it skin up among the potatoes and tuck in the lemon.\nRoast 40 min, until the skin is crisp and the thickest part reads at least 165°F.\nRest 5 min before serving.", "notes": "", "equipment": "- Sheet pan\n- Instant-read thermometer", "gear": ["oven", "sheet-pan"]},
+  {"slug": "overnight-oats", "title": "Overnight Oats", "kind": "breakfast", "status": "untested", "description": "Two minutes the night before, breakfast in the morning.", "serves": "1", "active_time": "5 min", "total_time": "8 hr 5 min", "source": "MyKitchen sample",
+   "ingredients": "1/2 cup rolled oats\n1/2 cup milk\n1/4 cup plain yogurt\n1 tsp honey\nPinch of salt\nBerries, to serve", "steps": "Stir everything except the berries together in a jar.\nCover and refrigerate overnight, at least 8 hr.\nStir, loosen with a splash of milk, and top with the berries.", "notes": "## Notes\n- Keeps three days in the fridge.", "equipment": "", "gear": []},
+  {"slug": "one-bowl-brownies", "title": "One-Bowl Brownies", "kind": "baking", "status": "untested", "description": "Cocoa brownies, mixed with a spoon.", "serves": "16 squares", "active_time": "10 min", "total_time": "40 min", "source": "MyKitchen sample",
+   "ingredients": "1/2 cup butter, melted\n1 cup sugar\n2 eggs\n1 tsp vanilla\n1/2 cup cocoa powder\n1/2 cup flour\n1/4 tsp salt", "steps": "Heat the oven to 350°F. Line an 8x8 pan with parchment.\nStir the butter and sugar together, then beat in the eggs and vanilla.\nStir in the cocoa, flour and salt until just smooth.\nSpread in the pan and bake 22 min, until a toothpick comes out with moist crumbs.\nCool completely before cutting.", "next_time": "Check at 20 minutes: a metal pan bakes faster than glass.", "notes": "", "equipment": "- 8x8 pan\n- Parchment", "gear": ["oven", "square-baking-pan"]}
+ ]
+}

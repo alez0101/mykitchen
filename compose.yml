@@ -1,0 +1,15 @@
+services:
+  mykitchen:
+    build: .
+    restart: unless-stopped
+    environment:
+      KITCHEN_URL: ${KITCHEN_URL:-http://localhost:8799}
+      KITCHEN_NAME: ${KITCHEN_NAME:-MyKitchen}
+      KITCHEN_TIMEZONE: ${KITCHEN_TIMEZONE:-UTC}
+      KITCHEN_HOUSEHOLD: ${KITCHEN_HOUSEHOLD:-}
+    ports:
+      - "127.0.0.1:8799:8799"
+    volumes:
+      - kitchen:/data
+volumes:
+  kitchen:
