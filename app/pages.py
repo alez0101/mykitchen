@@ -431,8 +431,9 @@ def you(st, me, public, err="", link=None, key=None, kname="", extra="", keys=()
     made = f'<div class="slip stock slip--alone" role="status"><h2>Open this on the new device</h2><p class="code">{e(link)}</p><p>It works once, for the next 24 hours. Send it privately: whoever opens it is in.</p></div>' if link else ""
     if key:
         made = f'<div class="slip stock slip--alone" role="status"><h2>Key for {e(kname)}</h2><p>Address</p><p class="code">{e(public)}/mcp</p><p>Header</p><p class="code">Authorization: Bearer {e(key)}</p><p>This is the only time the key is shown.</p></div>'
-    avoid = "\n".join(next(p["avoids"] for p in st.household() if p["id"] == me["person"]))
-    return wrap(me["name"], "Your assistants, your devices, and what you’d rather not eat.", f"""{made}{f'<div class="slip stock slip--alone" role="status"><p>{e(note)}</p></div>' if note else ""}
+    fam = sorted(st.household(), key=lambda p: (p["id"] != me["person"], p["name"].lower()))
+    avoid = "".join(f"""<form class="form" method="post" action="/you/avoids" id="avoids-{e(p['id'])}"><input type="hidden" name="person" value="{e(p['id'])}">{field(f"avoids-{p['id']}", "You" if p["id"] == me["person"] else e(p["name"]), chr(10).join(p["avoids"]), 'One thing to a line. Recipes that use it get a note with your name on it.' if p["id"] == me["person"] else '', rows=3)}<div class="acts"><button class="btn" type="submit">Save{"" if p["id"] == me["person"] else " for " + e(p["name"])}</button></div></form>""" for p in fam)
+    return wrap(me["name"], "Your assistants, your devices, and what everyone would rather not eat.", f"""{made}{f'<div class="slip stock slip--alone" role="status"><p>{e(note)}</p></div>' if note else ""}
 <h2 class="h-sub">Assistants connected as you</h2>
 {f'<ul class="rows">{ag}</ul>' if ag else '<p>None yet.</p>'}
 <p class="aside">In the Claude app or on claude.ai, add a custom connector with the address <span class="code">{e(public)}/mcp</span>, then approve it here. Any other assistant needs a key:</p>
@@ -444,8 +445,9 @@ def you(st, me, public, err="", link=None, key=None, kname="", extra="", keys=()
 {'<ul class="rows">' + "".join(f'<li><div class="log"><div><p class="row__name">{e(k["label"])}</p><p class="by">Added {when(k["created"])}. {"Last used " + when(k["used"]) if k["used"] else "Not used yet"}.</p></div><form method="post" action="/you/passkey/{k["id"]}/remove"><button class="link link--btn" type="submit">Remove</button></form></div></li>' for k in keys) + '</ul>' if keys else ''}
 <div class="form" data-needs-passkey hidden><div data-passkey="new" hidden><button class="btn" type="button">Add a passkey on this device</button><p class="err" role="alert" hidden></p></div></div>
 {extra}
-<h2 class="h-sub">What you avoid</h2>
-<form class="form" method="post" action="/you/avoids">{field('avoids', 'One thing to a line', avoid, 'Recipes that use it get a note with your name on it.', rows=4)}<div class="acts"><button class="btn" type="submit">Save</button></div></form>
+<h2 class="h-sub" id="avoids">What everyone avoids</h2>
+<p>Anyone here can keep these up to date, for themselves or for each other.</p>
+{avoid}
 <h2 class="h-sub">Change your PIN</h2>
 <form class="form form--row" method="post" action="/you/pin">{field('old', 'PIN now', kind='password', inputmode='numeric', autocomplete='current-password', maxlength=6, required=True)}{field('pin', 'New PIN', kind='password', inputmode='numeric', autocomplete='new-password', maxlength=6, required=True)}<button class="btn" type="submit">Change it</button></form>
 """, me, err=err, cls="you", scripts=("signin",))

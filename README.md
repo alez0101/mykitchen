@@ -58,7 +58,7 @@ There are no passwords. Each phone or computer is added once, and changing anyth
 - **A code.** "Sign in" on the new device shows a code, and you type it on a device that is already in. Only approve a device you are holding: nobody should ever send you a code.
 - **A one-time link**, which is how a new person starts.
 
- The owner adds and removes people on their own page (tap your name).
+ The owner adds and removes people on their own page (tap your name). Anyone signed in can change what anyone avoids there.
 
 Also there: **words that stay private**. Text that mentions one of them is left out of what visitors see, and a recipe that has one in its title, ingredients or method stays private until you reword it. Children's names are a good start. It matches words, not meaning, so still read a recipe before you share it widely.
 
@@ -97,7 +97,7 @@ The MCP address is `https://your.address/mcp`.
 - **Claude apps**: add a custom connector with that address, in a browser that is already signed in to your kitchen.
 - **Anything else**: tap your name, "Make a key", and send it as `Authorization: Bearer <key>`.
 
-Assistants can add, edit, archive and undo. They cannot delete.
+Assistants can add, edit, archive and undo, and keep what people avoid up to date. They cannot delete.
 
 ## Looking after it
 

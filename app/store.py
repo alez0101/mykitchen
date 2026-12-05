@@ -273,5 +273,12 @@ class Store:
             b = json.loads(c["before"]) if c["before"] else {"doc": json.loads(c["after"])["doc"], "archived": True}
             return self._write(c["kind"], c["slug"], b["doc"], b["archived"], who, via, "undo", f"Undid: {c['summary']}")
 
+    def set_avoids(self, pid, text):
+        items = list(dict.fromkeys(" ".join(l.lower().split()) for l in text.splitlines() if l.strip()))
+        if len(items) > 30 or any(len(i) > 60 or len(i) < 2 for i in items):
+            raise Problem("Keep it to 30 things, a few words each.")
+        with self.tx() as db:
+            db.execute("UPDATE people SET avoids=? WHERE id=?", (json.dumps(items, ensure_ascii=False), pid))
+
     def household(self):
         return [{"id": p["id"], "name": p["name"], "avoids": json.loads(p["avoids"])} for p in self.q("SELECT * FROM people ORDER BY id")]

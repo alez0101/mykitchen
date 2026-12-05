@@ -383,7 +383,11 @@ def make(public):
                         await chef.set_key(g("key") if what == "chefkey" else "")
                     return go("/you#souschef")
                 elif what == "avoids":
-                    people.set_avoids(me["person"], g("avoids"))
+                    who = g("person") or me["person"]
+                    if not people.person(who):
+                        raise Missing()
+                    people.set_avoids(who, g(f"avoids-{who}") if f"avoids-{who}" in f else g("avoids"))
+                    return go(f"/you#avoids-{who}")
                 else:
                     raise Missing()
             except Problem as ex:

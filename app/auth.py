@@ -125,11 +125,7 @@ class People:
             db.execute("DELETE FROM devices WHERE id=? AND person=?", (device_id, pid))
 
     def set_avoids(self, pid, text):
-        items = list(dict.fromkeys(" ".join(l.lower().split()) for l in text.splitlines() if l.strip()))
-        if len(items) > 30 or any(len(i) > 60 or len(i) < 2 for i in items):
-            raise Problem("Keep it to 30 things, a few words each.")
-        with self.st.tx() as db:
-            db.execute("UPDATE people SET avoids=? WHERE id=?", (json.dumps(items, ensure_ascii=False), pid))
+        self.st.set_avoids(pid, text)
 
     def new_key(self, pid, name, write):
         name = " ".join(name.split())[:40]

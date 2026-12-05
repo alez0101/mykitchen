@@ -94,7 +94,7 @@ try:
     key = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Helper", "write": "1"}).text)[1]
     ro = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Reader", "write": "0"}).text)[1]
     tl = rpc(key, "tools/list").json()["result"]["tools"]; names = {x["name"] for x in tl}
-    ok("tools", len(tl) == 12 and not any("delete" in x for x in names) and all(x.get("annotations") for x in tl), names)
+    ok("tools", len(tl) == 13 and not any("delete" in x for x in names) and all(x.get("annotations") for x in tl), names)
     ok("agent told it is public", call(key, "get_recipe", slug="italian-meatball-soup")[1]["public"] is True); e_, r = call(key, "search_recipes", query="spinach"); ok("search", not e_ and r["count"] == 2, r)
     e_, r = call(key, "get_recipe", slug="italian-meatball-soup"); ver = r["version"]; ok("get + conflict", r["household_conflicts"] == ["Robin avoids black pepper"] and "photo" not in r, r.get("household_conflicts"))
     ok("read-only key reads", not call(ro, "list_equipment")[0])
@@ -111,11 +111,22 @@ try:
     ok("duplicate", call(key, "add_recipe", title="Teriyaki salmon", kind="dinner", ingredients="aa", steps="bb")[0])
     ok("archive", not call(key, "archive_recipe", slug="teriyaki-salmon")[0] and call(key, "search_recipes", query="teriyaki")[1]["count"] == 0)
     ok("unarchive", call(key, "archive_recipe", slug="teriyaki-salmon", restore=True)[1]["slug"] == "teriyaki-salmon")
+    e_, r = call(key, "set_avoids", name="robin", avoids=["Black pepper", "teriyaki sauce", "Mushrooms"]); ok("agent sets someone's avoids", not e_ and r == {"name": "Robin", "avoids": ["black pepper", "teriyaki sauce", "mushrooms"]}, r)
+    ok("agent: who?", "No one here" in call(key, "set_avoids", name="Nobody", avoids=[])[1]); ok("read-only cannot set_avoids", "only read" in call(ro, "set_avoids", name="Robin", avoids=[])[1])
+    ok("agent: silly list", call(key, "set_avoids", name="Robin", avoids=["x"])[0] and "mushrooms" in str(call(key, "get_household")[1]))
     gid = re.search(r"/you/agent/(\d+)/remove", a.get("/you").text)[1]  # newest = Reader
     # ---- Robin is separate from Sam
     d = C(); d.post(link("robin").replace(P, ""), {"pin": "730164", "pin2": "730164"}); d.post("/unlock", {"pin": "730164"})
     ok("robin sees no keys of sam", "Helper" not in d.get("/you").text); d.post(f"/you/agent/{gid}/remove"); ok("robin cannot revoke sam", rpc(ro, "tools/list").status_code == 200)
     a.post(f"/you/agent/{gid}/remove"); ok("revoked", rpc(ro, "tools/list").status_code == 401)
+    # ---- anyone signed in keeps everyone's avoids up to date
+    t = d.get("/you").text; ok("robin sees sam's list", 'name="avoids-sam"' in t and 'name="avoids-robin"' in t and t.index("avoids-robin") < t.index("avoids-sam"))
+    r = d.post("/you/avoids", {"person": "sam", "avoids-sam": "Cilantro\ncilantro\nolives"}); ok("robin edits sam's", r.status_code == 303 and r.headers["location"] == "/you#avoids-sam" and "cilantro\nolives" in a.get("/you").text, r.status_code)
+    ok("no such person", d.post("/you/avoids", {"person": "zed", "avoids-zed": "x y"}).status_code == 404)
+    ok("too long refused", d.post("/you/avoids", {"person": "sam", "avoids-sam": "a"}).status_code == 400 and "olives" in a.get("/you").text)
+    ok("strangers cannot", C().post("/you/avoids", {"person": "sam", "avoids-sam": "zz"}).status_code in (401, 403) and "zz" not in a.get("/you").text)
+    ok("cross-site refused", d.post("/you/avoids", {"person": "sam", "avoids-sam": "beets"}, origin="https://evil.example").status_code in (400, 403) and "beets" not in a.get("/you").text)
+    ok("old form still works", d.post("/you/avoids", {"avoids": "black pepper\nteriyaki sauce"}).status_code == 303 and "Robin avoids black pepper" in str(call(key, "get_recipe", slug="italian-meatball-soup")[1]["household_conflicts"]))
     # ---- OAuth, the way claude.ai does it
     md = httpx.get(P + "/.well-known/oauth-protected-resource/mcp").json(); ok("resource metadata", md["resource"] == P + "/mcp", md)
     am = httpx.get(P + "/.well-known/oauth-authorization-server").json(); ok("as metadata", am["code_challenge_methods_supported"] == ["S256"], am)

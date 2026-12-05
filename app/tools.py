@@ -156,6 +156,17 @@ def register(mcp: FastMCP, st, public, pub, provider, painter):
         caller()
         return {"people": [{"name": p["name"], "avoids": p["avoids"]} for p in st.household()]}
 
+    @mcp.tool(annotations=RW)
+    def set_avoids(name: Annotated[str, Field(description="Whose list, by the name in get_household.", max_length=60)],
+                   avoids: Annotated[list[Annotated[str, Field(max_length=60)]], Field(description="Their whole list, a few words each, such as 'mushrooms'. It replaces the old one; an empty list clears it.", max_length=30)]) -> dict:
+        """Change what someone in the household avoids. Send the whole new list: read get_household first and add to or remove from it."""
+        caller(True)
+        hit = [p for p in st.household() if p["name"].casefold() == " ".join(name.split()).casefold()]
+        if len(hit) != 1:
+            raise Problem(f"No one here is called {name}." if not hit else f"More than one person is called {name}.")
+        st.set_avoids(hit[0]["id"], "\n".join(avoids))
+        return {"name": hit[0]["name"], "avoids": next(p["avoids"] for p in st.household() if p["id"] == hit[0]["id"])}
+
     @mcp.tool(annotations=RO)
     def list_changes(slug: Annotated[Optional[str], Field(description="A recipe's slug, or leave out for everything recent.")] = None, limit: Annotated[int, Field(ge=1, le=100)] = 20) -> dict:
         """Who changed what, newest first."""
