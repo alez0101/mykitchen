@@ -17,6 +17,7 @@ from starlette.staticfiles import StaticFiles
 
 import chef_pages, config, pages, photos, plan, plan_pages, samples, tools
 from chef import Chef
+from ourgroceries import OurGroceries
 from painter import Painter
 from signin import SignIn
 from public import Public
@@ -32,6 +33,7 @@ st = Store(DATA / "kitchen.db")
 people, provider = People(st), Provider(st, PUBLIC)
 st.pub = pub = Public(st)
 chef = Chef(st, DATA)
+og = OurGroceries(DATA)
 signin, painter = SignIn(st, people), Painter(st, pub, DATA)
 pages.ver = hashlib.sha1(b"".join((ROOT / "static" / f).read_bytes() for f in ("cookbook.css", "cookbook.js", "chef.js", "signin.js", "tokens.css", "base.css")) + ((config.CUSTOM / "custom.css").read_bytes() if pages.custom else b"")).hexdigest()[:8]
 has_kitchen = (DATA / "photos/kitchen-640.webp").exists()
@@ -162,9 +164,13 @@ def make(public):
     async def plan_week(req, me):
         wk = week_or_404(req)
         note = ""
-        if req.query_params.get("did") and (c := st.one("SELECT summary FROM changes WHERE kind='plan' AND slug=? ORDER BY id DESC LIMIT 1", wk.isoformat())):
+        q = req.query_params
+        if q.get("sent", "").isdigit() and q.get("already", "").isdigit() and og.on():
+            a, b = int(q["sent"]), int(q["already"])
+            note = f"Sent {a} {'item' if a == 1 else 'items'} to {og.settings()['list']} in OurGroceries." + (f" {b} {'was' if b == 1 else 'were'} already there." if b else "")
+        elif req.query_params.get("did") and (c := st.one("SELECT summary FROM changes WHERE kind='plan' AND slug=? ORDER BY id DESC LIMIT 1", wk.isoformat())):
             note = c["summary"]
-        return await bg(plan_pages.week, st, wk, me, eb, note)
+        return await bg(plan_pages.week, st, wk, me, eb, note, (og.settings() or {}).get("list") if public else None)
 
     @page("/img/{name}", who="any")
     async def img(req, me):
@@ -262,6 +268,21 @@ def make(public):
                 raise Problem("There is nothing to add: every free night has a dish, or there are no dinners in the book that suit it." + (f" Still empty: {', '.join(left)}." if left else ""))
             st.save_plan(wk.isoformat(), new, v, me["name"], WEB, "Filled in " + "; ".join(said) + (f". No dinner left for {', '.join(left)}" if left else ""))
             return go(f"/plan/{wk.isoformat()}/?did=1")
+
+        @page("/plan/{week}/send", ("POST",), "edit")
+        async def plan_send(req, me):
+            wk = week_or_404(req)
+            f = await req.form()
+            try:
+                have = set(json.loads(str(f.get("have", "")) or "[]"))
+            except (ValueError, TypeError):
+                have = set()
+            d, _, recipes = plan.load(st, wk)
+            items = plan.to_send(plan.groceries(d, recipes, wk), {str(x) for x in have}, f.get("cupboard") == "1")
+            if not items:
+                raise Problem("Nothing to send: everything on the list is ticked.")
+            a, b, _ = await bg(og.send, items)
+            return go(f"/plan/{wk.isoformat()}/?sent={a}&already={b}#shop")
 
         @page("/plan/{week}/repeat", ("POST",), "edit")
         async def plan_repeat(req, me):
@@ -392,7 +413,7 @@ def make(public):
             return go(to)
 
         def you_page(me, **k):
-            return pages.you(st, me, PUBLIC, keys=signin.keys(me["person"]), extra=pages.owner_tools(st, pub) + chef_pages.settings(chef) if me["owner"] else "", **k)
+            return pages.you(st, me, PUBLIC, keys=signin.keys(me["person"]), extra=pages.owner_tools(st, pub) + chef_pages.settings(chef) + plan_pages.og_settings(og) if me["owner"] else "", **k)
 
         @page("/you", who="edit")
         async def you(req, me):
@@ -425,6 +446,14 @@ def make(public):
                         pub.set_words(g("words"))
                     except ValueError as ex:
                         raise Problem(str(ex)) from None
+                elif what in ("og", "ogoff"):
+                    if not me["owner"]:
+                        raise Missing()
+                    if what == "og":
+                        name = await bg(og.connect, g("email"), g("password"), g("list"))
+                        return you_page(me, note=f"Connected. The week’s shopping goes to your {name} list.")
+                    og.disconnect()
+                    return go("/you#ourgroceries")
                 elif what in ("chefkey", "cheflimit", "chefoff"):
                     if not me["owner"] or config.CHEF_LIMIT:
                         raise Missing()

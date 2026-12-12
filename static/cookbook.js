@@ -75,6 +75,7 @@
     boxes.forEach((b) => b.addEventListener('change', save));
     clear?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); save(); });
     save();
+    $('[data-sendlist]', shop)?.addEventListener('submit', (ev) => { ev.target.have.value = JSON.stringify(boxes.filter((b) => b.checked).map((b) => b.name)); });
     $('[data-copylist]', shop)?.addEventListener('click', async () => {
       const out = [document.querySelector('h1')?.textContent.trim() || 'Shopping'];
       $$('.buy__aisle', shop).forEach((a) => {

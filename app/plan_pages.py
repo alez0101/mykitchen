@@ -29,7 +29,7 @@ def tonight(st):
             f'<a class="link" href="/plan/{P.week_of(t).isoformat()}/">The whole week</a></div></section>')
 
 
-def week(st, wk, me, eb, note=""):
+def week(st, wk, me, eb, note="", og_list=None):
     d, version, recipes = P.load(st, wk)
     t = today()
     warn, prep = P.warnings(d, recipes), P.prep(d, recipes, wk)
@@ -90,6 +90,9 @@ def week(st, wk, me, eb, note=""):
 <section class="sec" id="shop" data-shop="{wk.isoformat()}"><div class="container"><div class="headrow"><h2>Shopping list</h2>
 <div class="acts">{'<button class="btn" type="button" data-copylist>Copy the list</button><button class="link link--btn" type="button" data-untick hidden>Clear the ticks</button>' if groups else ""}</div></div>
 <p class="by" role="status" data-copied></p>
+{f"""<form class="sendlist" method="post" action="/plan/{wk.isoformat()}/send" data-sendlist><input type="hidden" name="have" value="">
+<button class="btn btn--main" type="submit">Send to OurGroceries</button><span class="seg"><input type="checkbox" name="cupboard" id="og-cupboard" value="1"><label class="quick" for="og-cupboard">Include the cupboard</label></span>
+<span class="by">Goes to your {e(og_list)} list. Ticked items stay behind, and anything already there isn’t added twice.</span></form>""" if og_list and groups and eb == "" else ""}
 {f'<div class="buy">{shop}</div>' if shop else '<p class="lead">Plan a dinner and its ingredients land here, added up.</p>'}
 <p class="aside">Amounts are added up when the units match. Tick what you already have; ticks stay on this device.</p>
 </div></section>
@@ -140,3 +143,12 @@ def read_form(f, d):
         days.append({"tag": t if t in P.TAGS else "", "meals": [m for m in meals if m], "note": str(f.get(f"n{i}", ""))})
     pd = str(f.get("prep_day", "0"))
     return {"days": days, "prep_day": int(pd) if pd.isdigit() else 0, "extras": str(f.get("extras", "")), "note": str(f.get("note", ""))}
+
+
+def og_settings(og):
+    c = og.settings()
+    if c:
+        return f"""<h2 class="h-sub" id="ourgroceries">OurGroceries</h2><p>Connected as {e(c["email"])}. The week’s shopping goes to the {e(c["list"])} list.</p>
+<form class="form form--row" method="post" action="/you/ogoff"><button class="btn" type="submit">Disconnect</button></form>"""
+    return f"""<h2 class="h-sub" id="ourgroceries">OurGroceries</h2><p>Connect it and the week’s page gets a button that sends the shopping list there. OurGroceries has no official way in, so this signs in as you, the way its own website does, and can stop working if they change it. The email and password are kept on this server.</p>
+<form class="form form--row" method="post" action="/you/og">{field("og-email", "Email", "", kind="email", autocomplete="off", maxlength=200, required=True).replace('name="og-email"', 'name="email"')}{field("og-password", "Password", "", kind="password", autocomplete="off", maxlength=200, required=True).replace('name="og-password"', 'name="password"')}{field("og-list", "Which list", "", maxlength=100, placeholder="The first one").replace('name="og-list"', 'name="list"')}<button class="btn" type="submit">Connect</button></form>"""

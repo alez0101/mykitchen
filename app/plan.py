@@ -391,6 +391,14 @@ def load(st, week):
     return d, (cur["version"] if cur else 0), recipes
 
 
+CUPBOARD_AISLE = "Check the cupboard first"
+
+
+def to_send(groups, have=(), cupboard=False):
+    """[(name, note)] for an outside shopping list: what isn't ticked, the cupboard only if asked."""
+    return [(it["name"], it["amount"]) for g in groups if cupboard or g["aisle"] != CUPBOARD_AISLE for it in g["items"] if it["key"] not in have]
+
+
 def describe(old, new):
     if all(not d["meals"] and not d["tag"] and not d["note"] for d in old["days"]) and any(d["meals"] or d["tag"] or d["note"] for d in new["days"]):
         bits = ["Planned the week"]

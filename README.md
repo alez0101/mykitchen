@@ -91,6 +91,12 @@ Each recipe then has "Paint a picture". You see the result before it is used. As
 
 **If your script calls an AI agent rather than a plain image API, run it in a sandbox.** Recipe text can come from anywhere, the command runs as the app's user, and an agent may follow instructions it finds. In Docker, the command has to exist inside the container, so you need an image of your own built on this one.
 
+## Sending the shopping list to OurGroceries
+
+The owner can connect an [OurGroceries](https://www.ourgroceries.com) account on their page: the email, the password and which list. The week's page then has "Send to OurGroceries". It sends what isn't ticked (the cupboard items only if you ask), with the amount as the item's note, lets OurGroceries pick the aisle, brings back items that were crossed off, and doesn't add anything twice.
+
+OurGroceries has no official API, so this signs in the way its own website does. It can stop working if they change the site; nothing else in MyKitchen depends on it. The login is kept in `ourgroceries.json` in the data folder, readable by the app only, and goes nowhere but OurGroceries.
+
 ## Connecting an assistant
 
 The MCP address is `https://your.address/mcp`.
@@ -102,7 +108,7 @@ Assistants can add, edit, archive and undo, keep what people avoid up to date, a
 
 ## Looking after it
 
-Everything is in the data folder: `kitchen.db`, `photos/`, and, if you use the Sous Chef, `anthropic_key` and `chef_photos/`. `./backup.sh <data folder> <backup folder>` makes a safe copy while it runs. To restore, stop the app, remove `kitchen.db-wal` and `kitchen.db-shm`, unpack the copy over the data folder, and start it.
+Everything is in the data folder: `kitchen.db`, `photos/`, and, if you use them, `anthropic_key` and `chef_photos/` (the Sous Chef) and `ourgroceries.json`. `./backup.sh <data folder> <backup folder>` makes a safe copy while it runs. To restore, stop the app, remove `kitchen.db-wal` and `kitchen.db-shm`, unpack the copy over the data folder, and start it.
 
 For your own look, put a `custom.css` in `custom/` in the data folder. It loads after the built-in styles, and anything else you put in that folder is served from `/custom/`.
 

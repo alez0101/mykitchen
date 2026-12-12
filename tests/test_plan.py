@@ -5,7 +5,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent; PY = sys.executable
 tmp = tempfile.mkdtemp(); P = "http://localhost:9899"; HOME = "http://127.0.0.1:9898"
-env = {**os.environ, "KITCHEN_DATA": tmp, "KITCHEN_URL": P, "KITCHEN_HOME_PORT": "9898", "KITCHEN_PORT": "9899"}
+env = {**os.environ, "KITCHEN_DATA": tmp, "KITCHEN_URL": P, "KITCHEN_HOME_PORT": "9898", "KITCHEN_PORT": "9899", "KITCHEN_OURGROCERIES_URL": "http://127.0.0.1:9897"}
 n = [0, 0]
 def ok(name, v, extra=""):
     n[0 if v else 1] += 1
@@ -73,7 +73,7 @@ ok("describe", P_.describe(P_.blank(), pl).startswith("Planned the week") and P_
 
 # ---------- the app ----------
 subprocess.run([PY, ROOT / "tests/fixture.py", tmp], check=True)
-srv = subprocess.Popen([PY, ROOT / "app/server.py"], env=env)
+srv = subprocess.Popen([PY, ROOT / "app/server.py"], env=env); fog = subprocess.Popen([PY, ROOT / "tests/fake_ourgroceries.py", "9897"])
 link = lambda who: subprocess.run([PY, ROOT / "app/manage.py", "link", who], env=env, capture_output=True, text=True).stdout.strip()
 class C:
     def __init__(s): s.c = None; s.h = httpx.Client(follow_redirects=False, timeout=30)
@@ -119,6 +119,25 @@ try:
     ok("repeat", a.post(f"/plan/{nxt}/repeat").status_code == 303 and "Italian Meatball Soup" in a.get(f"/plan/{nxt}/").text)
     ok("repeat only into an empty week", a.post(f"/plan/{nxt}/repeat").status_code == 400)
     ok("home door reads the week", httpx.get(f"{HOME}/plan/{W}/").status_code == 200 and "Italian Meatball Soup" in httpx.get(f"{HOME}/plan/{W}/").text and "Fill the empty nights" not in httpx.get(f"{HOME}/plan/{W}/").text)
+    # OurGroceries
+    ok("no button until connected", "Send to OurGroceries" not in a.get(f"/plan/{W}/").text and "Connect it and the week" in a.get("/you").text)
+    r = a.post("/you/og", {"email": "cook@example.com", "password": "wrong", "list": ""}); ok("wrong password", r.status_code == 400 and "didn’t accept" in r.text, r.text[-400:])
+    r = a.post("/you/og", {"email": "cook@example.com", "password": "right", "list": "Nope"}); ok("no such list", r.status_code == 400 and "Groceries, Costco." in r.text, r.status_code)
+    r = a.post("/you/og", {"email": "cook@example.com", "password": "right", "list": "costco"}); ok("connected", r.status_code == 200 and "goes to your Costco list" in r.text)
+    ok("login kept private", oct((Path(tmp) / "ourgroceries.json").stat().st_mode & 0o777) == "0o600" and "right" not in a.get("/you").text)
+    t = a.get(f"/plan/{W}/").text; ok("button", "Send to OurGroceries" in t and "your Costco list" in t)
+    ok("home door has no button", "Send to OurGroceries" not in httpx.get(f"{HOME}/plan/{W}/").text)
+    r = a.post(f"/plan/{W}/send", {"have": json.dumps(["frozen meatball"])}); ok("sent", r.status_code == 303 and "sent=" in r.headers["location"], r.text[-300:])
+    c2 = {i["value"]: i for i in httpx.get("http://127.0.0.1:9897/state").json()["L2"]["items"]}
+    ok("items landed with amounts and aisles", c2.get("Broth", {}).get("note") == "15 cups" and c2["Broth"]["categoryId"] == "C-b" and "Paper towels" in c2, c2)
+    ok("ticked and cupboard stay behind", "Frozen meatballs" not in c2 and "Salt" not in c2 and "Olive oil" not in c2, list(c2))
+    ok("crossed-off comes back, no duplicates", c2["Paper towels"]["crossedOff"] is False and sum(v.startswith("Paper towels") for v in c2) == 1)
+    sent = int(re.search(r"sent=(\d+)", r.headers["location"])[1]); t = a.get(r.headers["location"].split("#")[0]).text
+    ok("says what it did", f"Sent {sent} items to Costco in OurGroceries" in t, re.findall(r'role="status"><p>([^<]*)', t))
+    r = a.post(f"/plan/{W}/send", {"have": "[]", "cupboard": "1"}); ok("second send adds only the new", "sent=" in r.headers.get("location", "") and int(re.search(r"already=(\d+)", r.headers["location"])[1]) == sent, r.headers.get("location"))
+    c2 = [i["value"] for i in httpx.get("http://127.0.0.1:9897/state").json()["L2"]["items"]]; ok("cupboard when asked", "Salt" in c2 and "Frozen meatballs" in c2 and len(c2) == len(set(c2)), c2)
+    ok("disconnect", a.post("/you/ogoff").status_code == 303 and not (Path(tmp) / "ourgroceries.json").exists() and "Send to OurGroceries" not in a.get(f"/plan/{W}/").text)
+    ok("send when not connected", a.post(f"/plan/{W}/send", {"have": "[]"}).status_code == 400)
     # assistants
     key = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Helper", "write": "1"}).text)[1]
     ro = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Reader", "write": "0"}).text)[1]
@@ -134,5 +153,5 @@ try:
     ok("agent: stale version", call(key, "plan_meals", version=0, week=L2, nights=[{"date": L2, "note": "x"}])[0])
     e_, r = call(key, "list_changes"); ok("agent sees plan changes", any(c["what"] == "plan" and c["by"] == "Sam via Helper" for c in r["changes"]), r)
 finally:
-    srv.kill(); shutil.rmtree(tmp, ignore_errors=True)
+    srv.kill(); fog.kill(); shutil.rmtree(tmp, ignore_errors=True)
 print(f"{n[0]} passed, {n[1]} failed"); sys.exit(bool(n[1]))

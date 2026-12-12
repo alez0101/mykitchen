@@ -378,6 +378,8 @@ html:not(.js) .chips { display: none; }
 .tag--late { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
 .tag--leftovers { background: var(--color-paper-3); border-color: var(--color-paper-3); }
 .tag--out { border-style: dashed; }
+.sendlist { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); margin-top: var(--space-lg); }
+.sendlist .by { flex-basis: 100%; margin-top: 0; }
 .rows--prep > li { padding-block: var(--space-md); }
 .rows--prep .notes { margin-top: var(--space-2xs); }
 .buy { columns: 3 18rem; column-gap: var(--gap-columns); margin-top: var(--space-xl); }
