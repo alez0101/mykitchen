@@ -65,6 +65,29 @@
     try { await navigator.clipboard.writeText(url); say.textContent = 'Link copied.'; } catch { say.textContent = url; }
   }));
 
+  /* The week's shopping list: ticks kept on this device for that week, and a plain copy of what is still to buy */
+  const shop = $('[data-shop]');
+  if (shop) {
+    const k = `shop:${shop.dataset.shop}`, boxes = $$('.buy input', shop), clear = $('[data-untick]', shop), said = $('[data-copied]', shop);
+    const on = new Set(store.get(k) || []);
+    boxes.forEach((b) => { b.checked = on.has(b.name); });
+    const save = () => { store.set(k, boxes.filter((b) => b.checked).map((b) => b.name)); if (clear) clear.hidden = !boxes.some((b) => b.checked); };
+    boxes.forEach((b) => b.addEventListener('change', save));
+    clear?.addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); save(); });
+    save();
+    $('[data-copylist]', shop)?.addEventListener('click', async () => {
+      const out = [document.querySelector('h1')?.textContent.trim() || 'Shopping'];
+      $$('.buy__aisle', shop).forEach((a) => {
+        const left = $$('li', a).filter((li) => !$('input', li).checked);
+        if (!left.length) return;
+        out.push('', $('h3', a).textContent.toUpperCase());
+        left.forEach((li) => { const amt = $('.buy__amt', li); out.push(`- ${$('.buy__name', li).textContent}${amt ? `, ${amt.textContent}` : ''}`); });
+      });
+      const text = out.join('\n');
+      try { await navigator.clipboard.writeText(text); said.textContent = 'Copied what is still to buy.'; } catch { said.textContent = 'Couldn’t copy here. Select the list and copy it instead.'; }
+    });
+  }
+
   /* A recipe: ticks that survive a locked phone, and cooking mode */
   const art = $('[data-recipe]');
   if (!art) return;

@@ -36,7 +36,7 @@ try:
         except httpx.HTTPError: time.sleep(0.1)
     # ---- a stranger
     s = C()
-    for u in ("/kitchen/", "/recipes/microwave-popcorn/history", "/recipes/microwave-popcorn/made", "/kitchen/cooktop/edit", "/img/kitchen-640.webp", "/changes", "/you", "/connect?req=x", "/recipes/new", "/nope", "/recipes/microwave-popcorn/edit"):
+    for u in ("/kitchen/", "/plan/", "/plan/2026-12-13/", "/plan/2026-12-13/edit", "/recipes/microwave-popcorn/history", "/recipes/microwave-popcorn/made", "/kitchen/cooktop/edit", "/img/kitchen-640.webp", "/changes", "/you", "/connect?req=x", "/recipes/new", "/nope", "/recipes/microwave-popcorn/edit"):
         r = s.get(u); ok(f"stranger {u}", r.status_code == 401 and not re.search("popcorn|cooktop", re.sub(r'href="/signin[^"]*"', "", r.text), re.I), r.status_code)
     GONE = re.compile(r"Pip\b|Juno|Robin\b|Initech|avoids|>Equipment<|/kitchen/|KitchenAid|/edit|/history|/made\"|/changes|We made this|Last changed", re.I)
     t = s.get("/"); slugs = set(re.findall(r'href="/recipes/([a-z0-9-]+)/"', t.text)); ok("visitor home", t.status_code == 200 and len(slugs) >= 14 and not GONE.search(t.text), GONE.findall(t.text)[:5])
@@ -54,7 +54,7 @@ try:
     h = s.get("/").headers; ok("headers", "frame-ancestors 'none'" in h["content-security-policy"] and "noindex" in h["x-robots-tag"])
     # ---- home door: reads, never writes
     ok("home reads", httpx.get(HOME + "/recipes/microwave-popcorn/").status_code == 200)
-    for m, u in (("POST", "/recipes/microwave-popcorn/archive"), ("GET", "/you"), ("GET", "/recipes/new"), ("POST", "/mcp"), ("GET", "/changes"), ("POST", "/undo/1"), ("POST", "/register")):
+    for m, u in (("POST", "/recipes/microwave-popcorn/archive"), ("GET", "/you"), ("GET", "/recipes/new"), ("POST", "/mcp"), ("GET", "/changes"), ("POST", "/undo/1"), ("POST", "/register"), ("GET", "/plan/2026-12-13/edit"), ("POST", "/plan/2026-12-13/fill")):
         r = httpx.request(m, HOME + u, headers={"origin": P}, follow_redirects=True); ok(f"home refuses {m} {u}", r.status_code in (403, 404, 405), r.status_code)
     # ---- adding devices
     L = link("sam").replace(P, ""); a = C()
@@ -94,7 +94,7 @@ try:
     key = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Helper", "write": "1"}).text)[1]
     ro = re.search(r"Bearer (kitchen_[\w-]+)", a.post("/you/key", {"name": "Reader", "write": "0"}).text)[1]
     tl = rpc(key, "tools/list").json()["result"]["tools"]; names = {x["name"] for x in tl}
-    ok("tools", len(tl) == 13 and not any("delete" in x for x in names) and all(x.get("annotations") for x in tl), names)
+    ok("tools", len(tl) == 15 and not any("delete" in x for x in names) and all(x.get("annotations") for x in tl), names)
     ok("agent told it is public", call(key, "get_recipe", slug="italian-meatball-soup")[1]["public"] is True); e_, r = call(key, "search_recipes", query="spinach"); ok("search", not e_ and r["count"] == 2, r)
     e_, r = call(key, "get_recipe", slug="italian-meatball-soup"); ver = r["version"]; ok("get + conflict", r["household_conflicts"] == ["Robin avoids black pepper"] and "photo" not in r, r.get("household_conflicts"))
     ok("read-only key reads", not call(ro, "list_equipment")[0])

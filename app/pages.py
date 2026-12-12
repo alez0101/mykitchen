@@ -43,7 +43,7 @@ def plate(title, img, sizes, eager=False):
 def page(title, desc, body, me=None, cls="", edit_base="", bare=False, anon=False, head="", scripts=()):
     here = lambda k: ' aria-current="page"' if cls == k else ""
     right = f'<nav class="mast__me" aria-label="You"><a href="/you"{here("you")}>{e(me["name"])}</a></nav>' if me else "" if cls == "signin" else f'<nav class="mast__me" aria-label="You"><a href="{edit_base}/signin">Sign in</a></nav>'
-    nav = "" if bare else f'<nav aria-label="Main"><a href="/#recipes"{here("home")}>Recipes</a>{"" if anon else f"""<a href="/kitchen/"{here("kitchen")}>Equipment</a>"""}{f"""<a href="/chef"{here("chef")}>Sous Chef</a>""" if me else ""}</nav>'
+    nav = "" if bare else f'<nav aria-label="Main"><a href="/#recipes"{here("home")}>Recipes</a>{"" if anon else f"""<a href="/plan/"{here("plan")}>This week</a><a href="/kitchen/"{here("kitchen")}>Equipment</a>"""}{f"""<a href="/chef"{here("chef")}>Sous Chef</a>""" if me else ""}</nav>'
     foot = "" if bare else f'<p class="foot__note">{e(config.FOOTER)}{"" if anon else f""" <a href="{edit_base}/changes">See what changed</a>"""}</p>'
     return f"""<!doctype html>
 <html lang="en">
@@ -137,6 +137,7 @@ def home(st, has_kitchen, me, eb, pub=None, base=""):
 </div>
 {deal}
 </div></section>
+{"" if pub else __import__("plan_pages").tonight(st)}
 <script type="application/json" id="pick-data">{json.dumps(pick).replace('<', chr(92) + 'u003c')}</script>
 
 <section class="sec" id="recipes"><div class="container">
@@ -335,6 +336,9 @@ def made_form(d, me, err="", note=""):
 
 def changes(st, rows, me, title="What changed", d=None, err=""):
     names = {(k, r["slug"]): (r.get("title") or r.get("name")) for k in ("recipe", "equipment", "note") for a in (False, True) for r in st.all(k, a)}
+    for c in rows:
+        if c["kind"] == "plan":
+            names[("plan", c["slug"])] = "Dinners for the week of " + dt.date.fromisoformat(c["slug"]).strftime("%B ") + str(int(c["slug"][8:]))
     latest = {}
     for c in rows:
         latest.setdefault((c["kind"], c["slug"]), c["id"])
@@ -344,7 +348,7 @@ def changes(st, rows, me, title="What changed", d=None, err=""):
         who = "Imported" if c["who"] == "import" else f'{e(c["who"])}{"" if c["via"] == "the web page" else " through " + e(c["via"])}'
         cur = st.get(c["kind"], c["slug"])
         btn = f'<form method="post" action="/undo/{c["id"]}"><button class="link link--btn" type="submit">Undo</button></form>' if cur and cur["version"] == c["version"] and c["who"] != "import" else "<span></span>"
-        nm = f'<a href="/recipes/{c["slug"]}/">{e(n)}</a>' if c["kind"] == "recipe" else e(n)
+        nm = f'<a href="/recipes/{c["slug"]}/">{e(n)}</a>' if c["kind"] == "recipe" else f'<a href="/plan/{c["slug"]}/">{e(n)}</a>' if c["kind"] == "plan" else e(n)
         li += f'<li><div class="log"><div><p class="row__name">{nm}</p><p>{e(c["summary"])}</p><p class="by">{who}, {when(c["at"])}</p></div>{btn}</div></li>'
     act = ""
     if d:

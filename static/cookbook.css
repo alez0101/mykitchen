@@ -351,3 +351,58 @@ html:not(.js) .chips { display: none; }
 .paints figcaption { padding: var(--space-sm) var(--space-2xs) var(--space-2xs); color: var(--color-ink); }
 .paints + .acts { margin-top: var(--space-lg); }
 .by--plate { margin-top: var(--space-sm); }
+
+/* ---------- the week: dinners, prep day, shopping ---------- */
+.rhead--plan { grid-template-columns: minmax(0, 1fr); }
+.rhead--plan .acts form { display: contents; }
+.weeknav { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-lg); margin-bottom: var(--space-md); font-size: var(--text-sm); }
+.sec--week { padding-block: 0 var(--space-3xl); }
+.week { margin: 0; padding: 0; list-style: none; border-top: var(--rule-head) solid var(--color-ink); }
+.day { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--space-xs) var(--gap-columns); padding-block: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.day.is-today { background: linear-gradient(90deg, var(--color-paper-2), transparent 70%); }
+.day__when { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2xs); padding-left: var(--space-xs); }
+.day__name { font-family: var(--font-display); font-size: var(--text-title); line-height: 1.2; color: var(--color-ink); }
+.day__date { font-size: var(--text-sm); color: var(--color-muted); }
+.day__dishes { margin: 0; padding: 0; list-style: none; }
+.day__dishes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-sm); }
+.day__dishes a { color: var(--color-ink); text-decoration-color: var(--color-rule); text-underline-offset: 0.16em; }
+.day__dishes a:hover { text-decoration-color: var(--color-accent); }
+.day__dish { font-family: var(--font-display); font-size: var(--text-title); line-height: 1.3; }
+.day__time { font-size: var(--text-sm); color: var(--color-muted); }
+.day__line { margin-top: var(--space-2xs); }
+.day__empty { color: var(--color-muted); }
+.day__warn { margin-top: var(--space-xs); padding-left: var(--space-sm); border-left: 2px solid var(--color-error); font-size: var(--text-sm); }
+.day__ahead { margin-top: var(--space-xs); font-size: var(--text-sm); }
+.day__k { display: inline-block; margin-right: var(--space-2xs); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent); }
+.tag--quick { border-color: var(--color-accent); color: var(--color-accent); }
+.tag--late { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.tag--leftovers { background: var(--color-paper-3); border-color: var(--color-paper-3); }
+.tag--out { border-style: dashed; }
+.rows--prep > li { padding-block: var(--space-md); }
+.rows--prep .notes { margin-top: var(--space-2xs); }
+.buy { columns: 3 18rem; column-gap: var(--gap-columns); margin-top: var(--space-xl); }
+.buy__aisle { break-inside: avoid; margin-bottom: var(--space-xl); }
+.buy__aisle h3 { margin-bottom: var(--space-2xs); padding-bottom: var(--space-2xs); border-bottom: var(--rule-head) solid var(--color-ink); }
+.buy__aisle--cupboard { opacity: 0.85; }
+.buy__name { color: var(--color-ink); }
+.buy__amt { color: var(--color-ink-2); }
+.buy__for { display: block; font-size: var(--text-xs); color: var(--color-muted); }
+.ing:has(input:checked) .buy__name { text-decoration: line-through; text-decoration-color: var(--color-muted); }
+.tonight { padding-block: var(--space-lg); background: var(--color-paper-2); }
+.tonight .container { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-sm) var(--space-lg); }
+.tonight__line { font-family: var(--font-display); font-size: var(--text-title); color: var(--color-ink); }
+.tonight__line a { color: inherit; }
+.tonight__k { margin-right: var(--space-xs); font-family: var(--font-body); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent); }
+.pday { display: grid; gap: var(--space-md); margin: 0; padding: var(--space-lg) 0 0; border: 0; border-top: var(--rule-head) solid var(--color-ink); }
+.pday > legend { float: left; width: 100%; padding: 0; font-family: var(--font-display); font-size: var(--text-title); color: var(--color-ink); }
+.pday > legend .num { margin-left: var(--space-xs); font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-muted); }
+.pday__meals { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-md); }
+@media (max-width: 47rem) {
+  .day { grid-template-columns: minmax(0, 1fr); }
+  .day__when { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs); padding-left: 0; }
+}
+@media print {
+  .tonight, .weeknav, #prep .lead, .buy__for { display: none !important; }
+  .buy { columns: 2; }
+  .day, .buy__aisle { break-inside: avoid; }
+}

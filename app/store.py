@@ -2,7 +2,7 @@
 import datetime as dt, json, re, sqlite3, threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from config import TZ
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -71,7 +71,21 @@ class KitchenNote(Doc):
     position: int = 999
 
 
-MODELS = {"recipe": Recipe, "equipment": Equipment, "note": KitchenNote}
+class PlanDay(Doc):
+    tag: Literal["", "quick", "late", "leftovers", "out"] = ""
+    meals: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=4)
+    note: str = Field("", max_length=200)
+
+
+class Plan(Doc):
+    """One week of dinners, Sunday first. The slug is that Sunday's date."""
+    days: list[PlanDay] = Field(min_length=7, max_length=7)
+    prep_day: int = Field(0, ge=0, le=6)
+    extras: str = Field("", max_length=3000)
+    note: str = Field("", max_length=1500)
+
+
+MODELS = {"recipe": Recipe, "equipment": Equipment, "note": KitchenNote, "plan": Plan}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, slug TEXT NOT NULL, doc TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
@@ -163,7 +177,9 @@ class Store:
 
     def all(self, kind, archived=False):
         rows = [self._row(r) for r in self.q("SELECT * FROM records WHERE kind=? AND archived=?", kind, int(archived))]
-        if kind == "recipe":
+        if kind == "plan":
+            rows.sort(key=lambda d: d["slug"])
+        elif kind == "recipe":
             rows.sort(key=lambda d: d["title"].lower())
             rows.sort(key=lambda d: d["last_made"] or "", reverse=True)
         else:
@@ -183,6 +199,12 @@ class Store:
             if bad:
                 raise Problem(f"gear: no such equipment {', '.join(bad)}. Use slugs from the equipment list: {', '.join(sorted(known))}")
             d["gear"] = list(dict.fromkeys(d["gear"]))
+        if kind == "plan":
+            known = {r["slug"] for r in self.q("SELECT slug FROM records WHERE kind='recipe'")}
+            for day in d["days"]:
+                day["meals"] = list(dict.fromkeys(day["meals"]))
+                if bad := [m for m in day["meals"] if m not in known]:
+                    raise Problem(f"meals: no recipe called {', '.join(bad)}. Use slugs from search_recipes.")
         return d
 
     def _write(self, kind, slug, doc, archived, who, via, action, summary, cook_id=None):
@@ -233,6 +255,21 @@ class Store:
                 return cur
             return self._write(kind, slug, {k: cur[k] for k in MODELS[kind].model_fields}, yes, who, via, "archive" if yes else "restore",
                                "Moved to the archive" if yes else "Brought back from the archive")
+
+    def save_plan(self, week, fields, version, who, via, summary):
+        """A week's plan. version 0 means the person saw an empty week; if someone planned it meanwhile, they are told."""
+        with self.tx():
+            cur = self.get("plan", week)
+            if not cur:
+                if version:
+                    raise Problem("That week's plan has gone. Open it again.")
+                from plan import blank
+                return self._write("plan", week, self.check("plan", {**blank(), **fields}), False, who, via, "create", summary)
+            if cur["archived"]:
+                if version != cur["version"]:
+                    raise Problem("Someone changed this week since you opened it. Open it again, then redo the change.")
+                return self._write("plan", week, self.check("plan", {**{k: cur[k] for k in Plan.model_fields}, **fields}), False, who, via, "update", summary)
+            return self.update("plan", week, fields, version, who, via, summary=summary)
 
     def cook(self, slug, date, verdict, note, who, via):
         with self.tx():

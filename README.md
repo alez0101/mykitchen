@@ -8,6 +8,7 @@ A recipe book for one household. You write down what you cook and how it turned 
 
 - **Recipes** with a result: tested, needs tweaks, untested. Search by dish or ingredient, filter by time.
 - **Cooking mode**: one big step at a time, timers taken from the text, ingredients to tick off.
+- **The week's dinners**: put dishes on nights, mark quick nights, late dinners, a leftovers night or eating out, and get one shopping list with the amounts added up, sorted by aisle. A prep-day list says what to chop, mix or cook ahead, and when to move something from the freezer. "Fill the empty nights" suggests dishes that suit each night and puts a leftovers night after a big batch.
 - **Equipment and quirks**, so a recipe can be matched to the kitchen you have.
 - **Sharing**: recipes are open to anyone with the link, with previews and standard recipe data that other recipe apps can import. Equipment, preferences, history and editing are not. Any recipe can be set to "Just us".
 - **Pictures** (optional): have a dish painted by an image tool of your choice, and pick whether to use it.
@@ -97,7 +98,7 @@ The MCP address is `https://your.address/mcp`.
 - **Claude apps**: add a custom connector with that address, in a browser that is already signed in to your kitchen.
 - **Anything else**: tap your name, "Make a key", and send it as `Authorization: Bearer <key>`.
 
-Assistants can add, edit, archive and undo, and keep what people avoid up to date. They cannot delete.
+Assistants can add, edit, archive and undo, keep what people avoid up to date, and plan the week's dinners (`get_meal_plan`, `plan_meals`). They cannot delete.
 
 ## Looking after it
 
@@ -112,6 +113,7 @@ python tests/test_setup.py      # a first install
 python tests/test_security.py   # sign-in, sharing, the connector, misuse
 python tests/test_signin.py     # passkeys, codes and painting
 python tests/test_chef.py       # the Sous Chef, against a stand-in for Anthropic (free)
+python tests/test_plan.py       # the week's plan, shopping list and prep day
 ```
 
 `tests/ui.mjs`, `tests/signin_ui.mjs` and `tests/chef_ui.mjs` are Playwright walk-throughs. The comment at the top of each says how to run it.

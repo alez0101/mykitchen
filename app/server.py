@@ -15,7 +15,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainT
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-import chef_pages, config, pages, photos, samples, tools
+import chef_pages, config, pages, photos, plan, plan_pages, samples, tools
 from chef import Chef
 from painter import Painter
 from signin import SignIn
@@ -148,6 +148,24 @@ def make(public):
             raise Missing()
         return await bg(pages.recipe, st, d, me, eb, pub if anon else None, PUBLIC, painter.on())
 
+    def week_or_404(req):
+        wk = plan.parse_week(req.path_params["week"])
+        if not wk:
+            raise Missing()
+        return wk
+
+    @page("/plan/")
+    async def plan_now(req, me):
+        return go(f"/plan/{plan.this_week().isoformat()}/")
+
+    @page("/plan/{week}/")
+    async def plan_week(req, me):
+        wk = week_or_404(req)
+        note = ""
+        if req.query_params.get("did") and (c := st.one("SELECT summary FROM changes WHERE kind='plan' AND slug=? ORDER BY id DESC LIMIT 1", wk.isoformat())):
+            note = c["summary"]
+        return await bg(plan_pages.week, st, wk, me, eb, note)
+
     @page("/img/{name}", who="any")
     async def img(req, me):
         n = req.path_params["name"]
@@ -219,6 +237,41 @@ def make(public):
                 return go(f"/recipes/{cur['slug']}/")
             except Problem as ex:
                 return HTMLResponse(pages.made_form(cur, me, str(ex), note), 400)
+
+        @page("/plan/{week}/edit", ("GET", "POST"), "edit")
+        async def plan_edit(req, me):
+            wk = week_or_404(req)
+            d, v, _ = plan.load(st, wk)
+            if req.method == "GET":
+                return plan_pages.form(st, wk, d, v, me)
+            f = await req.form(max_fields=200)
+            new = plan_pages.read_form(f, d)
+            ver = int(str(f.get("version", "0"))) if str(f.get("version", "0")).isdigit() else 0
+            try:
+                st.save_plan(wk.isoformat(), new, ver, me["name"], WEB, plan.describe(d, new))
+            except Problem as ex:
+                return HTMLResponse(plan_pages.form(st, wk, new, ver, me, str(ex)), 400)
+            return go(f"/plan/{wk.isoformat()}/")
+
+        @page("/plan/{week}/fill", ("POST",), "edit")
+        async def plan_fill(req, me):
+            wk = week_or_404(req)
+            d, v, recipes = plan.load(st, wk)
+            new, said, left = plan.fill(d, recipes)
+            if not said:
+                raise Problem("There is nothing to add: every free night has a dish, or there are no dinners in the book that suit it." + (f" Still empty: {', '.join(left)}." if left else ""))
+            st.save_plan(wk.isoformat(), new, v, me["name"], WEB, "Filled in " + "; ".join(said) + (f". No dinner left for {', '.join(left)}" if left else ""))
+            return go(f"/plan/{wk.isoformat()}/?did=1")
+
+        @page("/plan/{week}/repeat", ("POST",), "edit")
+        async def plan_repeat(req, me):
+            wk = week_or_404(req)
+            d, v, _ = plan.load(st, wk)
+            old, ov, _ = plan.load(st, wk - dt.timedelta(days=7))
+            if v and d != plan.blank() or not ov:
+                raise Problem("This week already has a plan, or last week had none.")
+            st.save_plan(wk.isoformat(), old, v, me["name"], WEB, "Started from last week's plan")
+            return go(f"/plan/{wk.isoformat()}/?did=1")
 
         @page("/recipes/{slug}/history")
         async def history(req, me):
